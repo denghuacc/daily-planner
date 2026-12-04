@@ -28,6 +28,7 @@ const api = {
   setAutostart: vi.spyOn(settingsApi, "setAutostart"),
   setHeight: vi.spyOn(windowApi, "setHeight"),
   setCompact: vi.spyOn(windowApi, "setCompact"),
+  getWindowState: vi.spyOn(windowApi, "getWindowState"),
   hideToTray: vi.spyOn(windowApi, "hideToTray"),
   quit: vi.spyOn(windowApi, "quit"),
 };
@@ -101,6 +102,9 @@ beforeEach(() => {
   api.setAutostart.mockReset().mockResolvedValue(settings);
   api.setHeight.mockReset().mockResolvedValue(undefined);
   api.setCompact.mockReset().mockResolvedValue(undefined);
+  api.getWindowState
+    .mockReset()
+    .mockResolvedValue({ compact: false, dockEdge: null });
   api.hideToTray.mockReset().mockResolvedValue(undefined);
   api.quit.mockReset().mockResolvedValue(undefined);
 
@@ -287,6 +291,28 @@ describe("App", () => {
     expect(screen.getByLabelText("展开面板")).not.toBeNull();
   });
 
+  it("restores the docked ball after a webview reload", async () => {
+    api.getWindowState.mockResolvedValue({ compact: true, dockEdge: "left" });
+    await renderApp();
+
+    expect(screen.getByLabelText("展开任务条")).not.toBeNull();
+    expect(
+      document.querySelector(
+        `.${edgeBallStyles.ballApp}.${edgeBallStyles.left}`,
+      ),
+    ).not.toBeNull();
+  });
+
+  it("keeps the panel when the window state cannot be read", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    api.getWindowState.mockRejectedValue(new Error("no tauri"));
+    await renderApp();
+
+    expect(screen.getByTitle("切换日期")).not.toBeNull();
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
   it("closes the settings panel when minimizing", async () => {
     await renderApp();
     fireEvent.click(screen.getByLabelText("设置"));
@@ -399,6 +425,7 @@ describe("App", () => {
   });
 
   it("ignores event bridge failures and late registrations", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     listenMock.mockRejectedValue(new Error("no tauri"));
     const failed = await renderApp();
     failed.unmount();
@@ -416,6 +443,8 @@ describe("App", () => {
       resolvers.forEach((resolve) => resolve(unlisten));
     });
     expect(unlisten).toHaveBeenCalledTimes(4);
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
   });
 
   it("hides the settings panel while settings are unavailable", async () => {

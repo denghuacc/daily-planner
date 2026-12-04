@@ -137,9 +137,20 @@ describe("windowApi", () => {
       compact: true,
     });
 
+    respondWith({ compact: true, dockEdge: "right" });
+    await expect(windowApi.getWindowState()).resolves.toEqual({
+      compact: true,
+      dockEdge: "right",
+    });
+    expect(invokeMock).toHaveBeenLastCalledWith("get_window_state");
+
     respondWith(undefined);
     await windowApi.beginBallPull();
     expect(invokeMock).toHaveBeenLastCalledWith("begin_ball_pull");
+
+    respondWith(undefined);
+    await windowApi.restoreDockedBar();
+    expect(invokeMock).toHaveBeenLastCalledWith("restore_docked_bar");
 
     respondWith(undefined);
     await windowApi.hideToTray();

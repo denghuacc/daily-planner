@@ -73,10 +73,13 @@ impl AppState {
     }
 
     pub fn dock_edge(&self) -> Option<DockEdge> {
-        self.dock
-            .lock()
-            .ok()
-            .and_then(|guard| (*guard).map(|bar| bar.edge))
+        self.docked_bar().map(|bar| bar.edge)
+    }
+
+    /// A copy of the dock record. The ball window straddles the screen edge,
+    /// so callers must use the recorded monitor instead of `current_monitor`.
+    pub fn docked_bar(&self) -> Option<DockedBar> {
+        self.dock.lock().ok().and_then(|guard| *guard)
     }
 
     pub fn take_dock(&self) -> Option<DockedBar> {

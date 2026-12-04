@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { toMessage } from "./errors";
+import { describe, expect, it, vi } from "vitest";
+import { logError, toMessage } from "./errors";
+
+describe("logError", () => {
+  it("reports the failure to the console", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    logError(new Error("boom"));
+    expect(spy).toHaveBeenCalledWith(expect.any(Error));
+    spy.mockRestore();
+  });
+});
 
 describe("toMessage", () => {
   it("returns a non-empty string as-is", () => {

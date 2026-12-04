@@ -90,8 +90,8 @@ bun run package:win      # 生成 Windows 安装包（NSIS，x64）
 产物位置：
 
 - 可执行文件：`src-tauri/target/release/daily-planner.exe`
-- 安装包：`src-tauri/target/release/bundle/nsis/daily-planner_0.1.0_x64-setup.exe`
-- 安装包副本：`dist/daily-planner_0.1.0_x64-setup.exe`（构建结束后自动复制）
+- 安装包：`src-tauri/target/release/bundle/nsis/daily-planner_0.1.1_x64-setup.exe`
+- 安装包副本：`dist/daily-planner_0.1.1_x64-setup.exe`（构建结束后自动复制）
 
 `dist/` 同时是前端构建输出目录，单独执行 `bun run build` 会清空它；重新执行 `bun run package:win` 会再次生成安装包副本。
 
@@ -165,8 +165,8 @@ Windows 系统通知的操作按钮（直接在通知上点“延后”）不在
 
 ## 测试
 
-- 前端：Vitest + jsdom，142 条用例，覆盖组件、hooks、API 封装、自然语言解析与日期/逾期逻辑；测试文件与源码同目录。全局覆盖率门槛 95%，当前为 99.73% 行 / 99.14% 分支 / 100% 函数（`bun run test:coverage`）。
-- 后端：`cargo test` 覆盖迁移、排序、完成/改时间对提醒状态的影响、提醒候选筛选、补发与汇总策略、边缘球几何，`30 passed`。
+- 前端：Vitest + jsdom，148 条用例，覆盖组件、hooks、API 封装、自然语言解析与日期/逾期逻辑；测试文件与源码同目录。全局覆盖率门槛 95%，当前为 99.62% 行 / 98.95% 分支 / 100% 函数（`bun run test:coverage`）。
+- 后端：`cargo test` 覆盖迁移、排序、完成/改时间对提醒状态的影响、提醒候选筛选、补发与汇总策略、边缘球几何，`29 passed`。
 - 类型：`tsc --noEmit` 通过（strict）。
 - 构建：`vite build` 通过；`bun run tauri build` 在 Windows 10 Pro 19045 上成功生成 NSIS 安装包。
 - 运行时：在 Windows 10 Pro 19045 + WebView2 158 上实际启动并操作真实窗口，结果见下节。
@@ -179,7 +179,7 @@ Windows 系统通知的操作按钮（直接在通知上点“延后”）不在
 - 边缘球（真机鼠标拖拽，屏幕 2880×1800、缩放 1.75）：紧凑条推到右边缘时按住鼠标即显示贴边半圆球（窗口尚未缩小时也可见）；松手后窗口定为 84×84 物理像素，球心落在屏幕边缘 x=2880；从球向左拖出后松手恢复 560×81 任务条，右边缘保持 42 物理像素（24 逻辑像素）间距；左边缘同样通过。悬停时计算样式由半透明背景变为不透明，边框变强调色并出现外圈光晕与 1.04 倍缩放。点击贴边圆球（包括圆外的透明边距）后恢复 560×81 迷你任务条，停在距该边缘约 18 物理像素（10 逻辑像素）处，纵向保持原位置并完整可见；按住后轻微移动再松手同样按点击处理。
 - 排序与删除：同时间组拖动后顺序写入 SQLite；两步确认删除生效。
 - 提醒：到点发送、延后到点发送、错误时间不触发、重启后不重复发送；已完成后不再提醒。安装版通知被 Windows 通知数据库记录（AUMID `com.dailyplanner.desktop`，标题与计划时间正确）。
-- 安装包：`daily-planner_0.1.0_x64-setup.exe` 静默安装、启动、卸载均通过；开始菜单快捷方式写入正确的 AppUserModelID。
+- 安装包：`daily-planner_0.1.1_x64-setup.exe` 静默安装、启动、卸载均通过；开始菜单快捷方式写入正确的 AppUserModelID。
 
 注意：上述通知验证时临时开启了系统通知（测试机原本关闭），完成后已恢复原设置。应用无法绕过 Windows 的通知总开关。
 

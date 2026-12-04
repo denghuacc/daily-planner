@@ -55,8 +55,17 @@ export const windowApi = {
   setCompact(compact: boolean): Promise<void> {
     return invoke("set_window_compact", { compact });
   },
+  getWindowState(): Promise<{
+    compact: boolean;
+    dockEdge: "left" | "right" | null;
+  }> {
+    return invoke("get_window_state");
+  },
   beginBallPull(): Promise<void> {
     return invoke("begin_ball_pull");
+  },
+  restoreDockedBar(): Promise<void> {
+    return invoke("restore_docked_bar");
   },
   hideToTray(): Promise<void> {
     return invoke("hide_to_tray");

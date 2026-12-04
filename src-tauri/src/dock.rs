@@ -19,12 +19,16 @@ impl DockEdge {
     }
 }
 
-/// The compact bar's logical size when it was docked, used to restore it.
+/// The compact bar's logical size and monitor when it was docked, used to
+/// restore it. The ball window straddles the screen edge, so asking the window
+/// for its current monitor can return the neighbouring monitor; every later
+/// dock calculation uses the monitor recorded here instead.
 #[derive(Clone, Copy, Debug)]
 pub struct DockedBar {
     pub edge: DockEdge,
     pub bar_width: f64,
     pub bar_height: f64,
+    pub monitor: PixelRect,
 }
 
 /// A physical-pixel rectangle. Monitor and window coordinates share the same
@@ -143,16 +147,6 @@ pub fn pulled_out(
         DockEdge::Right => docked_x - window.left(),
     };
     inward > ball / 2 + margin
-}
-
-/// True when the drag has pushed the ball past the screen edge. The caller
-/// pins it back to `docked_x` so the ball cannot be dragged offscreen.
-pub fn pushed_past_edge(edge: DockEdge, window: PixelRect, monitor: PixelRect, ball: i32) -> bool {
-    let docked_x = docked_x(edge, monitor, ball);
-    match edge {
-        DockEdge::Left => window.left() < docked_x,
-        DockEdge::Right => window.left() > docked_x,
-    }
 }
 
 /// Position of the bar restored by clicking the ball. The x comes from the
@@ -319,34 +313,6 @@ mod tests {
         assert!(!pulled_out(DockEdge::Left, left_stable, monitor(), 48, 8));
         let left_moved = PixelRect::new(-24 + 33, 400, 48, 48);
         assert!(pulled_out(DockEdge::Left, left_moved, monitor(), 48, 8));
-    }
-
-    #[test]
-    fn pushed_past_edge_only_flags_outward_travel() {
-        assert!(!pushed_past_edge(
-            DockEdge::Right,
-            PixelRect::new(1896, 400, 48, 48),
-            monitor(),
-            48
-        ));
-        assert!(pushed_past_edge(
-            DockEdge::Right,
-            PixelRect::new(1900, 400, 48, 48),
-            monitor(),
-            48
-        ));
-        assert!(!pushed_past_edge(
-            DockEdge::Left,
-            PixelRect::new(-24, 400, 48, 48),
-            monitor(),
-            48
-        ));
-        assert!(pushed_past_edge(
-            DockEdge::Left,
-            PixelRect::new(-30, 400, 48, 48),
-            monitor(),
-            48
-        ));
     }
 
     #[test]

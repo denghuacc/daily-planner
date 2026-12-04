@@ -20,6 +20,7 @@ import { useNow } from "./hooks/useNow";
 import { useSettings } from "./hooks/useSettings";
 import { windowApi } from "./lib/api";
 import { toDateKey } from "./lib/datetime";
+import { logError } from "./lib/errors";
 
 export default function App() {
   const now = useNow(1000);
@@ -67,6 +68,26 @@ export default function App() {
     }
   }, [todayKey]);
 
+  // Compact mode and docking live in Rust. A reloaded webview would otherwise
+  // start expanded while the window is still a 48px ball, and a failed
+  // `compact-docked` listener leaves no other way to learn the docked edge.
+  useEffect(() => {
+    let disposed = false;
+    windowApi
+      .getWindowState()
+      .then((state) => {
+        if (disposed) {
+          return;
+        }
+        setMinimized(state.compact);
+        setDockEdge(state.compact ? state.dockEdge : null);
+      })
+      .catch(logError);
+    return () => {
+      disposed = true;
+    };
+  }, []);
+
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | undefined;
@@ -80,7 +101,7 @@ export default function App() {
           unlisten = fn;
         }
       })
-      .catch(() => {});
+      .catch(logError);
     return () => {
       disposed = true;
       unlisten?.();
@@ -100,7 +121,7 @@ export default function App() {
           unlisten = fn;
         }
       })
-      .catch(() => {});
+      .catch(logError);
     return () => {
       disposed = true;
       unlisten?.();
@@ -121,7 +142,7 @@ export default function App() {
           unlisten = fn;
         }
       })
-      .catch(() => {});
+      .catch(logError);
     return () => {
       disposed = true;
       unlisten?.();
@@ -141,7 +162,7 @@ export default function App() {
           unlisten = fn;
         }
       })
-      .catch(() => {});
+      .catch(logError);
     return () => {
       disposed = true;
       unlisten?.();
@@ -177,7 +198,7 @@ export default function App() {
       }
       timer = window.setTimeout(() => {
         // 6px app padding top and bottom plus the 1px panel border each side.
-        void windowApi.setHeight(element.offsetHeight + 14).catch(() => {});
+        void windowApi.setHeight(element.offsetHeight + 14).catch(logError);
       }, 90);
     };
     const observer = new ResizeObserver(fit);
@@ -200,19 +221,19 @@ export default function App() {
     setShowSettings(false);
     setMinimized(true);
     setDockEdge(null);
-    void windowApi.setCompact(true).catch(() => {});
+    void windowApi.setCompact(true).catch(logError);
   };
 
   const expand = () => {
     setMenuAt(null);
     setMinimized(false);
     setDockEdge(null);
-    void windowApi.setCompact(false).catch(() => {});
+    void windowApi.setCompact(false).catch(logError);
   };
 
   const hideToTray = useCallback(() => {
     setMenuAt(null);
-    void windowApi.hideToTray().catch(() => {});
+    void windowApi.hideToTray().catch(logError);
   }, []);
 
   const closePanelMenu = useCallback(() => setMenuAt(null), []);
@@ -290,7 +311,7 @@ export default function App() {
                 onAutoHeight={(enabled) => void setAutoHeight(enabled)}
                 onAutostart={(enabled) => void setAutostart(enabled)}
                 onQuit={() => {
-                  void windowApi.quit().catch(() => {});
+                  void windowApi.quit().catch(logError);
                 }}
               />
             )}

@@ -37,6 +37,15 @@
   transform: translateY(-50%) scale(1.04);
 }
 
+.ballApp:focus-visible {
+  outline: none;
+}
+
+.ballApp:focus-visible .edgeBall {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .edgeBallHint {
   position: absolute;
   top: 50%;

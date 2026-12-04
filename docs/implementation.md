@@ -67,8 +67,10 @@ docs/                     本组文档
 | `set_auto_height` | `enabled` | `Settings` | 写数据库并发送 `settings-changed` |
 | `set_autostart` | `enabled` | `Settings` | 调用开机启动插件写入或删除启动项 |
 | `set_window_height` | `height` | `()` | 高度限制在 160 到 1000，宽度不变，记录预期高度 |
-| `set_window_compact` | `compact` | `()` | 进入或退出 46px 高的迷你任务条，保存和恢复进入前的高度 |
+| `set_window_compact` | `compact` | `()` | 进入或退出 46px 高的迷你任务条，保存和恢复进入前的高度；退出时先解除停靠 |
+| `get_window_state` | 无 | `{ compact, dockEdge }` | 返回紧凑与停靠状态，供页面重载后恢复视图 |
 | `begin_ball_pull` | 无 | `()` | 边缘球按下时启动点击/拉出判定 |
+| `restore_docked_bar` | 无 | `()` | 键盘激活边缘球时恢复迷你任务条 |
 | `hide_to_tray` | 无 | `()` | 隐藏主窗口 |
 | `quit_app` | 无 | `()` | 保存几何，标记正在退出，结束进程 |
 

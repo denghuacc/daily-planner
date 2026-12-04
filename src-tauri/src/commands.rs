@@ -1,9 +1,10 @@
 use crate::db;
-use crate::dock::{COMPACT_HEIGHT, MIN_WIDTH};
+use crate::dock::{COMPACT_HEIGHT, DOCK_CLEARANCE, MIN_WIDTH};
 use crate::model::{NewTask, Settings, Task};
 use crate::reminders::now_ms;
 use crate::state::{AppState, ExpectedHeight};
 use chrono::{NaiveDate, NaiveTime};
+use serde::Serialize;
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
@@ -289,12 +290,21 @@ pub fn set_window_compact(
     state: State<'_, AppState>,
     compact: bool,
 ) -> Result<(), String> {
-    if state.is_compact() == compact {
+    // Leaving compact must always end a dock. A missed `compact-docked` event
+    // can leave `dock` set while the frontend already believes it is expanded;
+    // the early return would then keep a 48px window pinned to the edge.
+    let stale_dock = !compact && !state.is_compact() && state.is_docked();
+    if state.is_compact() == compact && !stale_dock {
         return Ok(());
     }
     let window = app
         .get_webview_window("main")
         .ok_or_else(|| "主窗口不存在".to_string())?;
+    if !compact && state.is_docked() {
+        // Restore the bar-sized window and emit `compact-undocked` before the
+        // panel sizing below, which needs the real bar width.
+        crate::undock_window(&app, DOCK_CLEARANCE);
+    }
     let scale = window.scale_factor().map_err(|err| err.to_string())?;
     let size = window.inner_size().map_err(|err| err.to_string())?;
     let width = size.width as f64 / scale;
@@ -337,12 +347,37 @@ pub fn set_window_compact(
     }
 }
 
+/// Window mode as the frontend needs it after a webview reload. Compact mode
+/// and docking live in Rust, so a reloaded view would otherwise start from the
+/// expanded panel while the window is still a 48px ball.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowState {
+    pub compact: bool,
+    pub dock_edge: Option<&'static str>,
+}
+
+#[tauri::command]
+pub fn get_window_state(state: State<'_, AppState>) -> WindowState {
+    WindowState {
+        compact: state.is_compact(),
+        dock_edge: state.dock_edge().map(|edge| edge.as_str()),
+    }
+}
+
 /// Handles a press on the docked ball: arms a pull-out and watches for a click.
 /// Without the arming, the original compact drag's final position adjustment
 /// would look like a pull-out.
 #[tauri::command]
 pub fn begin_ball_pull(app: AppHandle, state: State<'_, AppState>) {
     crate::arm_ball_pull(&app, state.inner());
+}
+
+/// Restores the compact bar from the docked ball. Keyboard activation has no
+/// mouse press for the Win32 watcher to observe, so it calls this directly.
+#[tauri::command]
+pub fn restore_docked_bar(app: AppHandle) {
+    crate::restore_bar_from_click(&app);
 }
 
 #[tauri::command]
