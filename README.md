@@ -87,11 +87,16 @@ bun run package:win      # 生成 Windows 安装包（NSIS，x64）
 其他脚本：
 
 ```bash
+bun run lint             # ESLint
+bun run lint:fix         # ESLint 自动修复
 bun run typecheck        # tsc --noEmit
 bun run test             # Vitest
+bun run check            # lint + typecheck + test
 bun run build            # 类型检查 + 前端产物
 cd src-tauri && cargo test
 ```
+
+`bun install` 会通过 husky 安装 Git 钩子：提交前对暂存的 TypeScript 运行 ESLint，提交信息按 Conventional Commits 校验（例如 `feat: 添加延后提醒`）。CI 在推送到 `main` 和 Pull Request 时执行 lint、类型检查和测试。
 
 图标源文件为 `src-tauri/icons/app-icon.svg`；修改后执行 `bun x tauri icon src-tauri/icons/app-icon.svg` 重新生成各尺寸图标。
 

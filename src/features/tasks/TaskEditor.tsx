@@ -40,6 +40,8 @@ export function TaskEditor({
     setBusy(false);
     setError(null);
     setConfirmDelete(false);
+    // Intentionally keyed on identity only; see the comment above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task.id]);
 
   const canSnooze =
