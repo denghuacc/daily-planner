@@ -18,7 +18,8 @@ Windows 10/11 only. Requires Bun and the Rust MSVC toolchain.
 | Auto-fix lint | `bun run lint:fix` |
 | Type check | `bun run typecheck` |
 | Unit tests | `bun run test` |
-| Lint, type check, and test | `bun run check` |
+| Unit tests with 95% coverage gate | `bun run test:coverage` |
+| Lint, type check, and coverage test | `bun run check` |
 | Build the NSIS installer | `bun run package:win` |
 
 Rust checks live in `src-tauri` and run separately:

@@ -91,7 +91,8 @@ bun run lint             # ESLint
 bun run lint:fix         # ESLint 自动修复
 bun run typecheck        # tsc --noEmit
 bun run test             # Vitest
-bun run check            # lint + typecheck + test
+bun run test:coverage    # Vitest + 覆盖率门槛（95%）
+bun run check            # lint + typecheck + 覆盖率测试
 bun run build            # 类型检查 + 前端产物
 cd src-tauri && cargo test
 ```
@@ -151,7 +152,7 @@ Windows 系统通知的操作按钮（直接在通知上点“延后”）不在
 
 ## 测试
 
-- 前端：Vitest，覆盖自然语言解析（11 条）与日期/逾期逻辑（5 条），`16 passed`。
+- 前端：Vitest + jsdom，117 条用例，覆盖组件、hooks、API 封装、自然语言解析与日期/逾期逻辑；测试文件与源码同目录。全局覆盖率门槛 95%，当前为 99.5% 行 / 98.7% 分支 / 100% 函数（`bun run test:coverage`）。
 - 后端：`cargo test` 覆盖迁移、排序、完成/改时间对提醒状态的影响、提醒候选筛选、补发与汇总策略，`15 passed`。
 - 类型：`tsc --noEmit` 通过（strict）。
 - 构建：`vite build` 通过；`bun run tauri build` 在 Windows 10 Pro 19045 上成功生成 NSIS 安装包。

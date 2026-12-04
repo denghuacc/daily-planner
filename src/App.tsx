@@ -47,9 +47,9 @@ export default function App() {
   // someone browsing history stays where they are.
   useEffect(() => {
     if (todayKey !== previousToday.current) {
-      setSelectedDate((current) =>
-        current === previousToday.current ? todayKey : current,
-      );
+      // Capture the old day first: the updater runs later, after the ref moves.
+      const previous = previousToday.current;
+      setSelectedDate((current) => (current === previous ? todayKey : current));
       previousToday.current = todayKey;
     }
   }, [todayKey]);
