@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import { DateNavigator } from "./components/DateNavigator";
+import { EdgeBall, type DockEdge } from "./components/EdgeBall";
 import { Header } from "./components/Header";
 import { MiniBar } from "./components/MiniBar";
 import { SettingsPanel } from "./components/SettingsPanel";
@@ -20,6 +21,7 @@ export default function App() {
   const [showDatePanel, setShowDatePanel] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [dockEdge, setDockEdge] = useState<DockEdge | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -97,6 +99,47 @@ export default function App() {
   }, [reloadSettings]);
 
   useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    listen<unknown>("compact-docked", (event) => {
+      const edge = event.payload;
+      setDockEdge(edge === "left" || edge === "right" ? edge : null);
+    })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    listen("compact-undocked", () => {
+      setDockEdge(null);
+    })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!settings) {
       return;
     }
@@ -146,15 +189,20 @@ export default function App() {
     setShowDatePanel(false);
     setShowSettings(false);
     setMinimized(true);
+    setDockEdge(null);
     void windowApi.setCompact(true).catch(() => {});
   };
 
   const expand = () => {
     setMinimized(false);
+    setDockEdge(null);
     void windowApi.setCompact(false).catch(() => {});
   };
 
   if (minimized) {
+    if (dockEdge) {
+      return <EdgeBall edge={dockEdge} />;
+    }
     return (
       <div className="app mini">
         <div className="panel mini">

@@ -55,6 +55,9 @@ export const windowApi = {
   setCompact(compact: boolean): Promise<void> {
     return invoke("set_window_compact", { compact });
   },
+  beginBallPull(): Promise<void> {
+    return invoke("begin_ball_pull");
+  },
   hideToTray(): Promise<void> {
     return invoke("hide_to_tray");
   },

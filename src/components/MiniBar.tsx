@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTasks } from "../features/tasks/useTasks";
 import { isTaskOverdue } from "../lib/datetime";
-import { IconCheck, IconChevronUp, IconGrip } from "./Icons";
+import { IconCheck, IconGrip, IconPlus } from "./Icons";
 
 const CYCLE_MS = 4000;
 
@@ -94,7 +94,7 @@ export function MiniBar({ todayKey, now, onExpand }: MiniBarProps) {
             {currentIndex + 1}/{tasks.length}
           </span>
         )}
-        <IconChevronUp size={14} className="mini-chevron" />
+        <IconPlus size={14} className="mini-expand" />
       </button>
     </div>
   );

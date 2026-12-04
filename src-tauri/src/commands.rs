@@ -1,4 +1,5 @@
 use crate::db;
+use crate::dock::{COMPACT_HEIGHT, MIN_WIDTH};
 use crate::model::{NewTask, Settings, Task};
 use crate::reminders::now_ms;
 use crate::state::{AppState, ExpectedHeight};
@@ -7,9 +8,6 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 
-/// One task row: 32px bar + 6px app padding and 1px panel border per edge.
-const COMPACT_HEIGHT: f64 = 46.0;
-const MIN_WIDTH: f64 = 280.0;
 const NORMAL_MIN_HEIGHT: f64 = 180.0;
 
 fn db_err(err: impl std::fmt::Display) -> String {
@@ -334,8 +332,17 @@ pub fn set_window_compact(
             .map_err(|err| err.to_string())?;
         window
             .set_min_size(Some(tauri::LogicalSize::new(MIN_WIDTH, NORMAL_MIN_HEIGHT)))
-            .map_err(|err| err.to_string())
+            .map_err(|err| err.to_string())?;
+        Ok(())
     }
+}
+
+/// Handles a press on the docked ball: arms a pull-out and watches for a click.
+/// Without the arming, the original compact drag's final position adjustment
+/// would look like a pull-out.
+#[tauri::command]
+pub fn begin_ball_pull(app: AppHandle, state: State<'_, AppState>) {
+    crate::arm_ball_pull(&app, state.inner());
 }
 
 #[tauri::command]

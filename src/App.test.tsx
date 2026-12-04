@@ -8,7 +8,7 @@ import type { Settings, Task } from "./types";
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn() }));
 
 const listenMock = vi.mocked(listen);
-const handlers = new Map<string, () => void>();
+const handlers = new Map<string, (event: { payload: unknown }) => void>();
 const unlisten = vi.fn();
 
 const api = {
@@ -104,7 +104,10 @@ beforeEach(() => {
 
   listenMock.mockReset();
   listenMock.mockImplementation(async (event, handler) => {
-    handlers.set(event, handler as () => void);
+    handlers.set(
+      event,
+      handler as unknown as (event: { payload: unknown }) => void,
+    );
     return unlisten;
   });
 });
@@ -196,6 +199,32 @@ describe("App", () => {
     expect(api.setCompact).toHaveBeenCalledWith(false);
     expect(screen.queryByLabelText("展开面板")).toBeNull();
     expect(screen.getByTitle("切换日期")).not.toBeNull();
+  });
+
+  it("swaps the mini bar for the edge ball while docked", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByLabelText("最小化面板"));
+    await act(async () => {});
+    expect(screen.getByLabelText("展开面板")).not.toBeNull();
+
+    act(() => {
+      handlers.get("compact-docked")!({ payload: "top" });
+    });
+    expect(screen.queryByTitle("点击展开任务条，拖出可移动")).toBeNull();
+    expect(screen.getByLabelText("展开面板")).not.toBeNull();
+
+    act(() => {
+      handlers.get("compact-docked")!({ payload: "right" });
+    });
+    expect(screen.getByTitle("点击展开任务条，拖出可移动")).not.toBeNull();
+    expect(screen.queryByLabelText("展开面板")).toBeNull();
+    expect(document.querySelector(".ball-app.right")).not.toBeNull();
+
+    act(() => {
+      handlers.get("compact-undocked")!({ payload: null });
+    });
+    expect(screen.queryByTitle("点击展开任务条，拖出可移动")).toBeNull();
+    expect(screen.getByLabelText("展开面板")).not.toBeNull();
   });
 
   it("closes the settings panel when minimizing", async () => {
@@ -298,15 +327,15 @@ describe("App", () => {
     api.list.mockClear();
     api.getSettings.mockClear();
     act(() => {
-      handlers.get("tasks-changed")!();
-      handlers.get("settings-changed")!();
+      handlers.get("tasks-changed")!({ payload: undefined });
+      handlers.get("settings-changed")!({ payload: undefined });
     });
     await act(async () => {});
     expect(api.list).toHaveBeenCalledTimes(1);
     expect(api.getSettings).toHaveBeenCalledTimes(1);
 
     unmount();
-    expect(unlisten).toHaveBeenCalledTimes(2);
+    expect(unlisten).toHaveBeenCalledTimes(4);
   });
 
   it("ignores event bridge failures and late registrations", async () => {
@@ -326,7 +355,7 @@ describe("App", () => {
     await act(async () => {
       resolvers.forEach((resolve) => resolve(unlisten));
     });
-    expect(unlisten).toHaveBeenCalledTimes(2);
+    expect(unlisten).toHaveBeenCalledTimes(4);
   });
 
   it("hides the settings panel while settings are unavailable", async () => {

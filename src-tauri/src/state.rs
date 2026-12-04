@@ -1,3 +1,4 @@
+use crate::dock::{DockEdge, DockedBar};
 use rusqlite::Connection;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -23,6 +24,28 @@ pub struct AppState {
     pub compact: AtomicBool,
     /// Window height to restore when leaving compact mode.
     pub restore_height: Mutex<Option<f64>>,
+    /// The edge the compact bar is currently docked to, if any. Session only.
+    pub dock: Mutex<Option<DockedBar>>,
+    /// Set when the pointer goes down on the ball. Only an armed pull may
+    /// undock, so the original bar drag's final position adjustment is ignored.
+    pub dock_armed: AtomicBool,
+    /// A pull-out crossed the threshold; restore the bar on mouse-up. Resizing
+    /// while the OS drag loop is active is ignored, so this cannot be immediate.
+    pub undock_pending: AtomicBool,
+    /// The dock resize is retried on mouse-up; Windows restores the drag-start
+    /// window size during the native move loop.
+    pub dock_finalize_pending: AtomicBool,
+    /// A ball press is being watched for a click: press and release with
+    /// almost no movement expands the ball back into the compact bar.
+    pub ball_click_pending: AtomicBool,
+    /// The ball window's top at the last press. A click restores the bar at
+    /// this height without trusting the transient position Windows may apply
+    /// while the native drag loop ends.
+    pub ball_origin_y: Mutex<Option<i32>>,
+    /// The screen cursor position at the last press. Pull-out is measured on
+    /// the cursor, not the window: Windows can move the window on mouse-up
+    /// even when the pointer never moved.
+    pub ball_origin_cursor: Mutex<Option<(i32, i32)>>,
 }
 
 impl AppState {
@@ -40,5 +63,31 @@ impl AppState {
 
     pub fn set_compact(&self, value: bool) {
         self.compact.store(value, Ordering::SeqCst);
+    }
+
+    pub fn is_docked(&self) -> bool {
+        self.dock
+            .lock()
+            .map(|guard| guard.is_some())
+            .unwrap_or(false)
+    }
+
+    pub fn dock_edge(&self) -> Option<DockEdge> {
+        self.dock
+            .lock()
+            .ok()
+            .and_then(|guard| (*guard).map(|bar| bar.edge))
+    }
+
+    pub fn take_dock(&self) -> Option<DockedBar> {
+        self.dock.lock().ok().and_then(|mut guard| guard.take())
+    }
+
+    pub fn is_dock_armed(&self) -> bool {
+        self.dock_armed.load(Ordering::SeqCst)
+    }
+
+    pub fn set_dock_armed(&self, value: bool) {
+        self.dock_armed.store(value, Ordering::SeqCst);
     }
 }

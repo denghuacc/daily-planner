@@ -138,6 +138,10 @@ describe("windowApi", () => {
     });
 
     respondWith(undefined);
+    await windowApi.beginBallPull();
+    expect(invokeMock).toHaveBeenLastCalledWith("begin_ball_pull");
+
+    respondWith(undefined);
     await windowApi.hideToTray();
     expect(invokeMock).toHaveBeenLastCalledWith("hide_to_tray");
 

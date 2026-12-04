@@ -1,9 +1,11 @@
 mod commands;
 mod db;
+mod dock;
 mod model;
 mod reminders;
 mod state;
 
+use dock::{DockEdge, DockedBar, PixelRect};
 use state::AppState;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -13,6 +15,9 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewWindow, Window, WindowEvent,
 };
+use windows_sys::Win32::Foundation::POINT;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
 pub fn run() {
     tauri::Builder::default()
@@ -41,6 +46,7 @@ pub fn run() {
             commands::set_autostart,
             commands::set_window_height,
             commands::set_window_compact,
+            commands::begin_ball_pull,
             commands::hide_to_tray,
             commands::quit_app,
         ])
@@ -57,6 +63,13 @@ pub fn run() {
                 geometry_save_scheduled: AtomicBool::new(false),
                 compact: AtomicBool::new(false),
                 restore_height: Mutex::new(None),
+                dock: Mutex::new(None),
+                dock_armed: AtomicBool::new(false),
+                undock_pending: AtomicBool::new(false),
+                dock_finalize_pending: AtomicBool::new(false),
+                ball_click_pending: AtomicBool::new(false),
+                ball_origin_y: Mutex::new(None),
+                ball_origin_cursor: Mutex::new(None),
             });
 
             setup_tray(app.handle())?;
@@ -79,7 +92,10 @@ pub fn run() {
                         let _ = window.hide();
                     }
                 }
-                WindowEvent::Moved(_) => schedule_geometry_save(app),
+                WindowEvent::Moved(_) => {
+                    schedule_geometry_save(app);
+                    handle_moved(app, window);
+                }
                 WindowEvent::Resized(_) => handle_resize(app, window),
                 _ => {}
             }
@@ -247,6 +263,399 @@ fn handle_resize(app: &AppHandle, window: &Window) {
     schedule_geometry_save(app);
 }
 
+fn physical(logical: f64, scale: f64) -> i32 {
+    (logical * scale).round() as i32
+}
+
+fn monitor_rect(monitor: &tauri::Monitor) -> PixelRect {
+    let origin = monitor.position();
+    let size = monitor.size();
+    PixelRect::new(origin.x, origin.y, size.width as i32, size.height as i32)
+}
+
+fn window_rect(position: PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>) -> PixelRect {
+    PixelRect::new(
+        position.x,
+        position.y,
+        size.width as i32,
+        size.height as i32,
+    )
+}
+
+/// Win32 because Tauri has no pointer-up event for an OS-driven drag; the
+/// high bit of GetAsyncKeyState is the current state of the left button.
+fn is_left_button_down() -> bool {
+    // SAFETY: GetAsyncKeyState is a pure query and VK_LBUTTON is a valid key.
+    let state = unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON)) };
+    (state as u16 & 0x8000) != 0
+}
+
+/// Screen cursor position in physical pixels, the same space as window and
+/// monitor rects.
+fn screen_cursor_position() -> Option<(i32, i32)> {
+    let mut point = POINT { x: 0, y: 0 };
+    // SAFETY: GetCursorPos writes to a valid POINT.
+    let ok = unsafe { GetCursorPos(&mut point) };
+    (ok != 0).then_some((point.x, point.y))
+}
+
+/// Pull-out is measured on the cursor, not the window. Windows can move the
+/// window when the button goes up even though the pointer never moved, and
+/// that transient move must not turn a click into a drag.
+fn cursor_pulled_out(edge: DockEdge, origin: (i32, i32), ball: i32, margin: i32) -> Option<bool> {
+    let (x, _) = screen_cursor_position()?;
+    let inward = match edge {
+        DockEdge::Left => x - origin.0,
+        DockEdge::Right => origin.0 - x,
+    };
+    Some(inward > ball / 2 + margin)
+}
+
+/// Puts the ball back on the edge. While the ball is docked, every move that
+/// is not an active pull of the ball itself lands here, including the OS
+/// drag's final position adjustment on mouse-up.
+fn pin_ball(
+    window: &Window,
+    position: PhysicalPosition<i32>,
+    monitor: PixelRect,
+    ball: i32,
+    edge: DockEdge,
+) {
+    let x = dock::docked_x(edge, monitor, ball);
+    let y = position
+        .y
+        .clamp(monitor.top(), (monitor.bottom() - ball).max(monitor.top()));
+    if position.x != x || position.y != y {
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+fn handle_moved(app: &AppHandle, window: &Window) {
+    let state = app.state::<AppState>();
+    if !state.is_compact() {
+        return;
+    }
+
+    let (Ok(position), Ok(size), Ok(Some(monitor))) = (
+        window.outer_position(),
+        window.outer_size(),
+        window.current_monitor(),
+    ) else {
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let monitor = monitor_rect(&monitor);
+    let bar = window_rect(position, size);
+    let ball = physical(dock::BALL_WINDOW, scale);
+
+    if let Some(edge) = state.dock_edge() {
+        // Only a drag that started on the ball may pull it out. After the bar
+        // docks, the OS keeps moving the window from the original grab point,
+        // which can be hundreds of pixels away; pinning those moves keeps the
+        // ball on the edge and makes mouse-up keep it there.
+        let pulling = state.is_dock_armed() && is_left_button_down();
+        if pulling {
+            let margin = physical(dock::UNDOCK_MARGIN, scale);
+            let origin = state
+                .ball_origin_cursor
+                .lock()
+                .ok()
+                .and_then(|guard| *guard);
+            let pulled = origin
+                .and_then(|origin| cursor_pulled_out(edge, origin, ball, margin))
+                .unwrap_or_else(|| dock::pulled_out(edge, bar, monitor, ball, margin));
+            if pulled {
+                schedule_undock(app);
+            } else if dock::pushed_past_edge(edge, bar, monitor, ball) {
+                pin_ball(window, position, monitor, ball, edge);
+            }
+        } else {
+            pin_ball(window, position, monitor, ball, edge);
+        }
+        return;
+    }
+
+    if let Some(edge) = dock::edge_for_bar(monitor, bar, physical(dock::DOCK_MARGIN, scale)) {
+        dock_window(app, edge);
+    }
+}
+
+/// Called on mouse-down on the ball. Arms a pull-out and watches for a click.
+/// Any release that still leaves the ball docked is a click: pulling far
+/// enough already undocks it, and tiny pointer jitter must not eat the click.
+pub(crate) fn arm_ball_pull(app: &AppHandle, state: &AppState) {
+    if !state.is_compact() || !state.is_docked() {
+        return;
+    }
+    state.set_dock_armed(true);
+    if state.ball_click_pending.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if let Some(y) = app
+        .get_webview_window("main")
+        .and_then(|window| window.outer_position().ok())
+        .map(|position| position.y)
+    {
+        if let Ok(mut origin) = state.ball_origin_y.lock() {
+            *origin = Some(y);
+        }
+    }
+    if let Some(cursor) = screen_cursor_position() {
+        if let Ok(mut origin) = state.ball_origin_cursor.lock() {
+            *origin = Some(cursor);
+        }
+    }
+
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(40));
+            let state = app.state::<AppState>();
+            if !state.is_compact() || !state.is_docked() {
+                break;
+            }
+            if !is_left_button_down() {
+                if !state.undock_pending.load(Ordering::SeqCst) {
+                    // A click expands the ball back into the compact bar just
+                    // inside the edge. Rust resizes before the event, and the
+                    // view keeps its minimized state, so the full panel is not
+                    // involved.
+                    let handle = app.clone();
+                    let _ = app.run_on_main_thread(move || restore_bar_from_click(&handle));
+                }
+                break;
+            }
+        }
+        app.state::<AppState>()
+            .ball_click_pending
+            .store(false, Ordering::SeqCst);
+    });
+}
+
+/// A resize is ignored while the native drag loop is active. Wait for the
+/// mouse-up, then hand the resize to the main thread.
+fn schedule_undock(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if state.undock_pending.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(40));
+            let state = app.state::<AppState>();
+            if !state.is_compact() || !state.is_docked() {
+                break;
+            }
+            if !is_left_button_down() {
+                let handle = app.clone();
+                let _ =
+                    app.run_on_main_thread(move || undock_window(&handle, dock::DOCK_CLEARANCE));
+                break;
+            }
+        }
+        app.state::<AppState>()
+            .undock_pending
+            .store(false, Ordering::SeqCst);
+    });
+}
+
+fn dock_window(app: &AppHandle, edge: DockEdge) {
+    let state = app.state::<AppState>();
+    if !state.is_compact() || state.is_docked() {
+        return;
+    }
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let (Ok(position), Ok(size), Ok(Some(monitor))) = (
+        window.outer_position(),
+        window.outer_size(),
+        window.current_monitor(),
+    ) else {
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let (x, y) = dock::ball_position(
+        monitor_rect(&monitor),
+        edge,
+        window_rect(position, size),
+        physical(dock::BALL_WINDOW, scale),
+    );
+
+    {
+        let Ok(mut dock) = state.dock.lock() else {
+            return;
+        };
+        if dock.is_some() {
+            return;
+        }
+        // Record the bar before moving: a later undock or expand needs it.
+        *dock = Some(DockedBar {
+            edge,
+            bar_width: size.width as f64 / scale,
+            bar_height: size.height as f64 / scale,
+        });
+    }
+
+    state.set_dock_armed(false);
+    let _ = app.emit("compact-docked", edge.as_str());
+    // Lower the min width before shrinking, then move the ball half offscreen.
+    let _ = window.set_min_size(Some(LogicalSize::new(
+        dock::BALL_WINDOW,
+        dock::COMPACT_HEIGHT,
+    )));
+    let _ = window.set_size(LogicalSize::new(dock::BALL_WINDOW, dock::BALL_WINDOW));
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+    schedule_dock_finalize(app);
+}
+
+/// The native move loop restores the window size it started with, so the ball
+/// resize above may be undone until the drag ends. Re-apply it on mouse-up.
+fn schedule_dock_finalize(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if state.dock_finalize_pending.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(Duration::from_millis(40));
+            let state = app.state::<AppState>();
+            if !state.is_compact() || !state.is_docked() {
+                break;
+            }
+            if !is_left_button_down() {
+                let handle = app.clone();
+                let _ = app.run_on_main_thread(move || finalize_dock(&handle));
+                break;
+            }
+        }
+        app.state::<AppState>()
+            .dock_finalize_pending
+            .store(false, Ordering::SeqCst);
+    });
+}
+
+fn finalize_dock(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if !state.is_compact() {
+        return;
+    }
+    let Some(edge) = state.dock_edge() else {
+        return;
+    };
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let (Ok(position), Ok(size), Ok(Some(monitor))) = (
+        window.outer_position(),
+        window.outer_size(),
+        window.current_monitor(),
+    ) else {
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let (x, y) = dock::ball_position(
+        monitor_rect(&monitor),
+        edge,
+        window_rect(position, size),
+        physical(dock::BALL_WINDOW, scale),
+    );
+    let _ = window.set_min_size(Some(LogicalSize::new(
+        dock::BALL_WINDOW,
+        dock::COMPACT_HEIGHT,
+    )));
+    let _ = window.set_size(LogicalSize::new(dock::BALL_WINDOW, dock::BALL_WINDOW));
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+fn undock_window(app: &AppHandle, clearance: f64) {
+    let state = app.state::<AppState>();
+    let Some(docked) = state.take_dock() else {
+        return;
+    };
+    state.set_dock_armed(false);
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let (Ok(position), Ok(size), Ok(Some(monitor))) = (
+        window.outer_position(),
+        window.outer_size(),
+        window.current_monitor(),
+    ) else {
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let (x, y) = dock::undock_position(
+        monitor_rect(&monitor),
+        window_rect(position, size),
+        PixelRect::new(
+            0,
+            0,
+            physical(docked.bar_width, scale),
+            physical(docked.bar_height, scale),
+        ),
+        physical(clearance, scale),
+    );
+    place_bar(app, docked, x, y);
+}
+
+/// A click restores the bar just inside the docked edge, vertically where the
+/// ball was pressed. The window's live position is ignored because Windows can
+/// apply a large transient move when the native drag loop ends.
+fn restore_bar_from_click(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let Some(docked) = state.take_dock() else {
+        return;
+    };
+    state.set_dock_armed(false);
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let (Ok(scale), Ok(Some(monitor))) = (window.scale_factor(), window.current_monitor()) else {
+        return;
+    };
+    let origin_y = state
+        .ball_origin_y
+        .lock()
+        .ok()
+        .and_then(|guard| *guard)
+        .or_else(|| window.outer_position().ok().map(|position| position.y))
+        .unwrap_or(monitor.position().y);
+    let (x, y) = dock::click_restore_position(
+        monitor_rect(&monitor),
+        docked.edge,
+        PixelRect::new(
+            0,
+            0,
+            physical(docked.bar_width, scale),
+            physical(docked.bar_height, scale),
+        ),
+        physical(dock::CLICK_CLEARANCE, scale),
+        origin_y,
+    );
+    place_bar(app, docked, x, y);
+}
+
+fn place_bar(app: &AppHandle, bar: DockedBar, x: i32, y: i32) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    // Keep the low min width until the bar is back, then restore it.
+    let _ = window.set_min_size(Some(LogicalSize::new(
+        dock::BALL_WINDOW,
+        dock::COMPACT_HEIGHT,
+    )));
+    let _ = window.set_size(LogicalSize::new(bar.bar_width, bar.bar_height));
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+    let _ = window.set_min_size(Some(LogicalSize::new(
+        dock::MIN_WIDTH,
+        dock::COMPACT_HEIGHT,
+    )));
+    let _ = app.emit("compact-undocked", ());
+}
+
 fn schedule_geometry_save(app: &AppHandle) {
     let state = app.state::<AppState>();
     if state.geometry_save_scheduled.swap(true, Ordering::SeqCst) {
@@ -266,6 +675,10 @@ fn schedule_geometry_save(app: &AppHandle) {
 /// auto height is off; otherwise the next fit would overwrite the user's height.
 pub(crate) fn persist_geometry_now(app: &AppHandle) {
     let state = app.state::<AppState>();
+    // A docked window is 48px wide and half off screen; never persist that.
+    if state.is_docked() {
+        return;
+    }
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
