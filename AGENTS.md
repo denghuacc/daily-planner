@@ -6,7 +6,7 @@ Guidance for coding agents working in this repository.
 
 daily-planner is a borderless, always-on-top Windows today-task panel.
 Tauri 2 shell, React 19 + TypeScript view, Rust backend, SQLite storage.
-Windows 10/11 only. Requires Bun and the Rust MSVC toolchain.
+Windows 10/11 only. Requires Bun 1.4+ and the Rust MSVC toolchain.
 
 ## Commands
 
