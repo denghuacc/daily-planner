@@ -40,6 +40,7 @@ pub fn run() {
             commands::set_auto_height,
             commands::set_autostart,
             commands::set_window_height,
+            commands::set_window_compact,
             commands::hide_to_tray,
             commands::quit_app,
         ])
@@ -54,6 +55,8 @@ pub fn run() {
                 expected_height: Mutex::new(None),
                 quitting: AtomicBool::new(false),
                 geometry_save_scheduled: AtomicBool::new(false),
+                compact: AtomicBool::new(false),
+                restore_height: Mutex::new(None),
             });
 
             setup_tray(app.handle())?;
@@ -207,6 +210,11 @@ fn place_default(window: &WebviewWindow, width: f64) {
 
 fn handle_resize(app: &AppHandle, window: &Window) {
     let state = app.state::<AppState>();
+    // Compact mode owns the height; its resize must not disable auto height or
+    // overwrite the geometry the user will return to.
+    if state.is_compact() {
+        return;
+    }
     let scale = window.scale_factor().unwrap_or(1.0);
     let size = match window.inner_size() {
         Ok(size) => size,
@@ -268,11 +276,12 @@ pub(crate) fn persist_geometry_now(app: &AppHandle) {
     let width = size.width as f64 / scale;
     let height = size.height as f64 / scale;
     let auto_height = state.is_auto_height();
+    let compact = state.is_compact();
     if let Ok(conn) = state.conn.lock() {
         let _ = db::set_setting(&conn, "win_x", &position.x.to_string());
         let _ = db::set_setting(&conn, "win_y", &position.y.to_string());
         let _ = db::set_setting(&conn, "win_w", &format!("{width:.1}"));
-        if !auto_height {
+        if !auto_height && !compact {
             let _ = db::set_setting(&conn, "win_h", &format!("{height:.1}"));
         }
     };

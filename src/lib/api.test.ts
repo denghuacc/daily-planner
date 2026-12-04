@@ -132,6 +132,12 @@ describe("windowApi", () => {
     });
 
     respondWith(undefined);
+    await windowApi.setCompact(true);
+    expect(invokeMock).toHaveBeenLastCalledWith("set_window_compact", {
+      compact: true,
+    });
+
+    respondWith(undefined);
     await windowApi.hideToTray();
     expect(invokeMock).toHaveBeenLastCalledWith("hide_to_tray");
 

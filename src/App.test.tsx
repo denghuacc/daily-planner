@@ -25,6 +25,7 @@ const api = {
   setAutoHeight: vi.spyOn(settingsApi, "setAutoHeight"),
   setAutostart: vi.spyOn(settingsApi, "setAutostart"),
   setHeight: vi.spyOn(windowApi, "setHeight"),
+  setCompact: vi.spyOn(windowApi, "setCompact"),
   hideToTray: vi.spyOn(windowApi, "hideToTray"),
   quit: vi.spyOn(windowApi, "quit"),
 };
@@ -97,6 +98,7 @@ beforeEach(() => {
   api.setAutoHeight.mockReset().mockResolvedValue(settings);
   api.setAutostart.mockReset().mockResolvedValue(settings);
   api.setHeight.mockReset().mockResolvedValue(undefined);
+  api.setCompact.mockReset().mockResolvedValue(undefined);
   api.hideToTray.mockReset().mockResolvedValue(undefined);
   api.quit.mockReset().mockResolvedValue(undefined);
 
@@ -175,6 +177,38 @@ describe("App", () => {
 
     fireEvent.click(screen.getByLabelText("隐藏到系统托盘"));
     expect(api.hideToTray).toHaveBeenCalledTimes(1);
+  });
+
+  it("minimizes to the ticker and expands back to the panel", async () => {
+    api.list.mockResolvedValue([makeTask({ id: 5, title: "写周报" })]);
+    await renderApp();
+    expect(screen.getByTitle("切换日期")).not.toBeNull();
+
+    fireEvent.click(screen.getByLabelText("最小化面板"));
+    expect(api.setCompact).toHaveBeenCalledWith(true);
+    expect(screen.queryByTitle("切换日期")).toBeNull();
+
+    await act(async () => {});
+    expect(screen.getByLabelText("展开面板")).not.toBeNull();
+    expect(screen.getByText("写周报")).not.toBeNull();
+
+    fireEvent.click(screen.getByLabelText("展开面板"));
+    expect(api.setCompact).toHaveBeenCalledWith(false);
+    expect(screen.queryByLabelText("展开面板")).toBeNull();
+    expect(screen.getByTitle("切换日期")).not.toBeNull();
+  });
+
+  it("closes the settings panel when minimizing", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByLabelText("设置"));
+    expect(screen.queryByText("退出应用")).not.toBeNull();
+
+    fireEvent.click(screen.getByLabelText("最小化面板"));
+    expect(screen.queryByText("退出应用")).toBeNull();
+    expect(screen.getByLabelText("展开面板")).not.toBeNull();
+    expect(api.setCompact).toHaveBeenCalledWith(true);
+
+    await act(async () => {});
   });
 
   it("shows task errors first, then settings errors", async () => {

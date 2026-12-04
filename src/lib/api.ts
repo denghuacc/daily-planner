@@ -52,6 +52,9 @@ export const windowApi = {
   setHeight(height: number): Promise<void> {
     return invoke("set_window_height", { height });
   },
+  setCompact(compact: boolean): Promise<void> {
+    return invoke("set_window_compact", { compact });
+  },
   hideToTray(): Promise<void> {
     return invoke("hide_to_tray");
   },

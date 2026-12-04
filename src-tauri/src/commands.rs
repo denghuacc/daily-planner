@@ -7,12 +7,26 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 
+/// One task row: 32px bar + 6px app padding and 1px panel border per edge.
+const COMPACT_HEIGHT: f64 = 46.0;
+const MIN_WIDTH: f64 = 280.0;
+const NORMAL_MIN_HEIGHT: f64 = 180.0;
+
 fn db_err(err: impl std::fmt::Display) -> String {
     format!("数据库错误: {err}")
 }
 
 fn lock_err<T>(_: T) -> String {
     "内部状态锁不可用".to_string()
+}
+
+fn record_expected_height(state: &AppState, logical: f64) -> Result<(), String> {
+    let mut expected = state.expected_height.lock().map_err(lock_err)?;
+    *expected = Some(ExpectedHeight {
+        logical,
+        at: Instant::now(),
+    });
+    Ok(())
 }
 
 fn validate_date(value: &str) -> Result<String, String> {
@@ -262,16 +276,66 @@ pub fn set_window_height(
     let size = window.inner_size().map_err(|err| err.to_string())?;
     let width = size.width as f64 / scale;
 
-    {
-        let mut expected = state.expected_height.lock().map_err(lock_err)?;
-        *expected = Some(ExpectedHeight {
-            logical: height,
-            at: Instant::now(),
-        });
-    }
+    record_expected_height(&state, height)?;
     window
         .set_size(tauri::LogicalSize::new(width, height))
         .map_err(|err| err.to_string())
+}
+
+/// Shrinks the window to a single ticker row, or restores the previous height.
+/// Both resizes are programmatic, so they are recorded as expected heights to
+/// keep `handle_resize` from treating them as a manual resize.
+#[tauri::command]
+pub fn set_window_compact(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    compact: bool,
+) -> Result<(), String> {
+    if state.is_compact() == compact {
+        return Ok(());
+    }
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "主窗口不存在".to_string())?;
+    let scale = window.scale_factor().map_err(|err| err.to_string())?;
+    let size = window.inner_size().map_err(|err| err.to_string())?;
+    let width = size.width as f64 / scale;
+    let current_height = size.height as f64 / scale;
+
+    if compact {
+        {
+            let mut restore = state.restore_height.lock().map_err(lock_err)?;
+            *restore = Some(current_height);
+        }
+        state.set_compact(true);
+        record_expected_height(&state, COMPACT_HEIGHT)?;
+        window
+            .set_min_size(Some(tauri::LogicalSize::new(MIN_WIDTH, COMPACT_HEIGHT)))
+            .map_err(|err| err.to_string())?;
+        window.set_resizable(false).map_err(|err| err.to_string())?;
+        window
+            .set_size(tauri::LogicalSize::new(width, COMPACT_HEIGHT))
+            .map_err(|err| err.to_string())
+    } else {
+        let height = {
+            let mut restore = state.restore_height.lock().map_err(lock_err)?;
+            restore
+                .take()
+                .unwrap_or(current_height)
+                .max(NORMAL_MIN_HEIGHT)
+        };
+        state.set_compact(false);
+        record_expected_height(&state, height)?;
+        window.set_resizable(true).map_err(|err| err.to_string())?;
+        // Grow first: raising the minimum while the window is still 46px tall
+        // would clamp it to 180px and emit an unexpected resize.
+        window
+            .set_size(tauri::LogicalSize::new(width, height))
+            .map_err(|err| err.to_string())?;
+        window
+            .set_min_size(Some(tauri::LogicalSize::new(MIN_WIDTH, NORMAL_MIN_HEIGHT)))
+            .map_err(|err| err.to_string())
+    }
 }
 
 #[tauri::command]

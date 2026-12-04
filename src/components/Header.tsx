@@ -1,5 +1,5 @@
 import { formatClock, formatDateHeading } from "../lib/datetime";
-import { IconChevronDown, IconGear, IconGrip } from "./Icons";
+import { IconChevronDown, IconGear, IconGrip, IconMinimize } from "./Icons";
 
 interface HeaderProps {
   dateKey: string;
@@ -11,6 +11,7 @@ interface HeaderProps {
   showSettings: boolean;
   onToggleDate: () => void;
   onToggleSettings: () => void;
+  onMinimize: () => void;
   onHide: () => void;
 }
 
@@ -24,6 +25,7 @@ export function Header({
   showSettings,
   onToggleDate,
   onToggleSettings,
+  onMinimize,
   onHide,
 }: HeaderProps) {
   const isToday = dateKey === todayKey;
@@ -59,6 +61,15 @@ export function Header({
           aria-label="设置"
         >
           <IconGear size={15} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onMinimize}
+          title="最小化面板"
+          aria-label="最小化面板"
+        >
+          <IconMinimize size={15} />
         </button>
         <button
           type="button"

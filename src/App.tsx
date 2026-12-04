@@ -2,6 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState } from "react";
 import { DateNavigator } from "./components/DateNavigator";
 import { Header } from "./components/Header";
+import { MiniBar } from "./components/MiniBar";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { AddTaskInput } from "./features/tasks/AddTaskInput";
 import { TaskList } from "./features/tasks/TaskList";
@@ -18,6 +19,7 @@ export default function App() {
   const previousToday = useRef(todayKey);
   const [showDatePanel, setShowDatePanel] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -135,10 +137,32 @@ export default function App() {
         window.clearTimeout(timer);
       }
     };
-  }, [autoHeight, selectedDate]);
+  }, [autoHeight, selectedDate, minimized]);
 
   const done = tasks.filter((task) => task.completed).length;
   const error = tasksError ?? settingsError ?? null;
+
+  const minimize = () => {
+    setShowDatePanel(false);
+    setShowSettings(false);
+    setMinimized(true);
+    void windowApi.setCompact(true).catch(() => {});
+  };
+
+  const expand = () => {
+    setMinimized(false);
+    void windowApi.setCompact(false).catch(() => {});
+  };
+
+  if (minimized) {
+    return (
+      <div className="app mini">
+        <div className="panel mini">
+          <MiniBar todayKey={todayKey} now={now} onExpand={expand} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -161,6 +185,7 @@ export default function App() {
                 setShowSettings((value) => !value);
                 setShowDatePanel(false);
               }}
+              onMinimize={minimize}
               onHide={() => {
                 void windowApi.hideToTray().catch(() => {});
               }}

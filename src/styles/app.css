@@ -228,6 +228,142 @@ input:focus-visible {
   white-space: nowrap;
 }
 
+/* Compact ticker */
+
+.mini-bar {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+}
+
+.mini-drag {
+  width: 12px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--faint);
+  flex: none;
+  cursor: default;
+}
+
+.mini-stage {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 2px;
+  border-radius: 8px;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.mini-stage:hover {
+  background: var(--hover);
+}
+
+.mini-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.mini-task {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: mini-task-in 0.24s ease;
+}
+
+.mini-task .mini-check {
+  width: 15px;
+  height: 15px;
+  margin-top: 0;
+}
+
+.mini-time {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-task.overdue .mini-time {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.mini-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-task.completed .mini-title {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--faint);
+}
+
+.mini-message {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-error {
+  color: var(--danger);
+}
+
+.mini-count {
+  flex: none;
+  font-size: 10.5px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-chevron {
+  flex: none;
+  color: var(--faint);
+  transition: color 0.12s ease;
+}
+
+.mini-stage:hover .mini-chevron {
+  color: var(--text);
+}
+
+@keyframes mini-task-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mini-task {
+    animation: none;
+  }
+}
+
 /* In-flow panels */
 
 .panel-box {

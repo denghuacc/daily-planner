@@ -1,0 +1,196 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tasksApi } from "../lib/api";
+import type { Task } from "../types";
+import { MiniBar } from "./MiniBar";
+
+const api = { list: vi.spyOn(tasksApi, "list") };
+const todayKey = "2026-12-04";
+const now = new Date(2026, 11, 4, 10, 0);
+
+function makeTask(overrides: Partial<Task> = {}): Task {
+  return {
+    id: 1,
+    title: "写周报",
+    taskDate: todayKey,
+    scheduledTime: "13:00",
+    completed: false,
+    reminderEnabled: false,
+    notified: false,
+    snoozedUntil: null,
+    sortOrder: 0,
+    createdAt: 1,
+    updatedAt: 1,
+    completedAt: null,
+    ...overrides,
+  };
+}
+
+function renderMiniBar(overrides: Partial<Parameters<typeof MiniBar>[0]> = {}) {
+  return render(
+    <MiniBar todayKey={todayKey} now={now} onExpand={vi.fn()} {...overrides} />,
+  );
+}
+
+async function flush() {
+  await act(async () => {});
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  api.list.mockReset().mockResolvedValue([]);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("MiniBar", () => {
+  it("shows a loading message before any task arrives", () => {
+    api.list.mockReturnValue(new Promise<Task[]>(() => {}));
+    renderMiniBar();
+    expect(screen.getByText("载入中…")).not.toBeNull();
+  });
+
+  it("shows load errors", async () => {
+    api.list.mockRejectedValue(new Error("任务加载失败"));
+    renderMiniBar();
+    await flush();
+    expect(screen.getByText("任务加载失败")).not.toBeNull();
+  });
+
+  it("shows an empty day with a drag handle", async () => {
+    renderMiniBar();
+    await flush();
+    expect(screen.getByText("今天没有任务")).not.toBeNull();
+    expect(screen.getByTitle("拖动窗口")).not.toBeNull();
+  });
+
+  it("renders the current task with its time and no count", async () => {
+    api.list.mockResolvedValue([makeTask()]);
+    const { container } = renderMiniBar();
+    await flush();
+
+    expect(screen.getByText("写周报")).not.toBeNull();
+    expect(screen.getByText("13:00")).not.toBeNull();
+    expect(container.querySelector(".mini-count")).toBeNull();
+    expect(container.querySelector(".mini-task")?.className).not.toContain(
+      "completed",
+    );
+  });
+
+  it("omits the time when the task has none", async () => {
+    api.list.mockResolvedValue([makeTask({ scheduledTime: null })]);
+    const { container } = renderMiniBar();
+    await flush();
+    expect(container.querySelector(".mini-time")).toBeNull();
+  });
+
+  it("marks completed tasks with a filled check", async () => {
+    api.list.mockResolvedValue([makeTask({ completed: true })]);
+    const { container } = renderMiniBar();
+    await flush();
+
+    expect(container.querySelector(".mini-task")?.className).toContain(
+      "completed",
+    );
+    expect(container.querySelector(".mini-check.checked")).not.toBeNull();
+    expect(container.querySelector(".mini-check svg")).not.toBeNull();
+  });
+
+  it("marks overdue times as danger", async () => {
+    api.list.mockResolvedValue([
+      makeTask({ scheduledTime: "09:00", title: "晨会" }),
+    ]);
+    const { container } = renderMiniBar();
+    await flush();
+    expect(container.querySelector(".mini-task")?.className).toContain(
+      "overdue",
+    );
+  });
+
+  it("shows the position while there is more than one task", async () => {
+    api.list.mockResolvedValue([
+      makeTask({ id: 1, title: "任务一" }),
+      makeTask({ id: 2, title: "任务二" }),
+      makeTask({ id: 3, title: "任务三" }),
+    ]);
+    renderMiniBar();
+    await flush();
+    expect(screen.getByText("1/3")).not.toBeNull();
+  });
+
+  it("cycles through tasks every four seconds and wraps", async () => {
+    api.list.mockResolvedValue([
+      makeTask({ id: 1, title: "任务一" }),
+      makeTask({ id: 2, title: "任务二" }),
+      makeTask({ id: 3, title: "任务三" }),
+    ]);
+    renderMiniBar();
+    await flush();
+
+    expect(screen.getByText("任务一")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.getByText("任务二")).not.toBeNull();
+    expect(screen.getByText("2/3")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.getByText("任务三")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.getByText("任务一")).not.toBeNull();
+    expect(screen.getByText("1/3")).not.toBeNull();
+  });
+
+  it("pauses on hover and resumes when the pointer leaves", async () => {
+    api.list.mockResolvedValue([
+      makeTask({ id: 1, title: "任务一" }),
+      makeTask({ id: 2, title: "任务二" }),
+    ]);
+    renderMiniBar();
+    await flush();
+    const stage = screen.getByLabelText("展开面板");
+
+    fireEvent.mouseEnter(stage);
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.getByText("任务一")).not.toBeNull();
+
+    fireEvent.mouseLeave(stage);
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.getByText("任务二")).not.toBeNull();
+  });
+
+  it("keeps the index safe when the task list shrinks", async () => {
+    api.list.mockImplementation(async (date) =>
+      date === "2026-12-05"
+        ? [makeTask({ id: 9, title: "新的一天" })]
+        : [
+            makeTask({ id: 1, title: "任务一" }),
+            makeTask({ id: 2, title: "任务二" }),
+            makeTask({ id: 3, title: "任务三" }),
+          ],
+    );
+    const onExpand = vi.fn();
+    const { rerender } = render(
+      <MiniBar todayKey={todayKey} now={now} onExpand={onExpand} />,
+    );
+    await flush();
+
+    act(() => vi.advanceTimersByTime(8000));
+    expect(screen.getByText("任务三")).not.toBeNull();
+
+    rerender(
+      <MiniBar todayKey="2026-12-05" now={now} onExpand={onExpand} />,
+    );
+    await flush();
+    expect(screen.getByText("新的一天")).not.toBeNull();
+    expect(screen.queryByText("任务三")).toBeNull();
+  });
+
+  it("expands when the stage is clicked", async () => {
+    const onExpand = vi.fn();
+    renderMiniBar({ onExpand });
+    await flush();
+
+    fireEvent.click(screen.getByLabelText("展开面板"));
+    expect(onExpand).toHaveBeenCalledTimes(1);
+  });
+});

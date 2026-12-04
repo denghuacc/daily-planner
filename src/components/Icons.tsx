@@ -73,10 +73,26 @@ export function IconGear(props: IconProps) {
   );
 }
 
+export function IconMinimize(props: IconProps) {
+  return (
+    <Svg {...props} strokeWidth={2.2}>
+      <path d="M5 12h14" />
+    </Svg>
+  );
+}
+
 export function IconChevronDown(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="m6 9 6 6 6-6" />
+    </Svg>
+  );
+}
+
+export function IconChevronUp(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="m6 15 6-6 6 6" />
     </Svg>
   );
 }
