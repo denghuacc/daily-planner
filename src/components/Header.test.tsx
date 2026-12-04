@@ -16,7 +16,6 @@ function renderHeader(overrides: Partial<Parameters<typeof Header>[0]> = {}) {
     onToggleDate: vi.fn(),
     onToggleSettings: vi.fn(),
     onMinimize: vi.fn(),
-    onHide: vi.fn(),
     ...overrides,
   };
   return { ...render(<Header {...props} />), props };
@@ -62,11 +61,10 @@ describe("Header", () => {
     fireEvent.click(screen.getByTitle("切换日期"));
     fireEvent.click(screen.getByLabelText("设置"));
     fireEvent.click(screen.getByLabelText("最小化面板"));
-    fireEvent.click(screen.getByLabelText("隐藏到系统托盘"));
 
     expect(props.onToggleDate).toHaveBeenCalledTimes(1);
     expect(props.onToggleSettings).toHaveBeenCalledTimes(1);
     expect(props.onMinimize).toHaveBeenCalledTimes(1);
-    expect(props.onHide).toHaveBeenCalledTimes(1);
+    expect(screen.queryByLabelText("隐藏到系统托盘")).toBeNull();
   });
 });

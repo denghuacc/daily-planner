@@ -1,5 +1,5 @@
 import { formatClock, formatDateHeading } from "../lib/datetime";
-import { IconChevronDown, IconGear, IconGrip, IconMinimize } from "./Icons";
+import { IconGear, IconGrip, IconMinimize } from "./Icons";
 
 interface HeaderProps {
   dateKey: string;
@@ -12,7 +12,6 @@ interface HeaderProps {
   onToggleDate: () => void;
   onToggleSettings: () => void;
   onMinimize: () => void;
-  onHide: () => void;
 }
 
 export function Header({
@@ -26,7 +25,6 @@ export function Header({
   onToggleDate,
   onToggleSettings,
   onMinimize,
-  onHide,
 }: HeaderProps) {
   const isToday = dateKey === todayKey;
 
@@ -67,15 +65,6 @@ export function Header({
           aria-label="最小化面板"
         >
           <IconMinimize size={15} />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onHide}
-          title="隐藏到系统托盘"
-          aria-label="隐藏到系统托盘"
-        >
-          <IconChevronDown size={16} />
         </button>
       </div>
       <div className="meta-row" data-tauri-drag-region="deep">

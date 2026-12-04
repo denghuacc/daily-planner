@@ -1,9 +1,16 @@
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { DateNavigator } from "./components/DateNavigator";
 import { EdgeBall, type DockEdge } from "./components/EdgeBall";
 import { Header } from "./components/Header";
 import { MiniBar } from "./components/MiniBar";
+import { PanelMenu } from "./components/PanelMenu";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { AddTaskInput } from "./features/tasks/AddTaskInput";
 import { TaskList } from "./features/tasks/TaskList";
@@ -22,6 +29,7 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [dockEdge, setDockEdge] = useState<DockEdge | null>(null);
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   const {
@@ -186,6 +194,7 @@ export default function App() {
   const error = tasksError ?? settingsError ?? null;
 
   const minimize = () => {
+    setMenuAt(null);
     setShowDatePanel(false);
     setShowSettings(false);
     setMinimized(true);
@@ -194,26 +203,54 @@ export default function App() {
   };
 
   const expand = () => {
+    setMenuAt(null);
     setMinimized(false);
     setDockEdge(null);
     void windowApi.setCompact(false).catch(() => {});
   };
+
+  const hideToTray = useCallback(() => {
+    setMenuAt(null);
+    void windowApi.hideToTray().catch(() => {});
+  }, []);
+
+  const closePanelMenu = useCallback(() => setMenuAt(null), []);
+
+  const openPanelMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement | null;
+    // Keep the native menu inside text fields so copy/paste still works there.
+    if (target?.closest("input, textarea")) {
+      return;
+    }
+    event.preventDefault();
+    setMenuAt({ x: event.clientX, y: event.clientY });
+  };
+
+  const panelMenu = menuAt ? (
+    <PanelMenu
+      x={menuAt.x}
+      y={menuAt.y}
+      onHideToTray={hideToTray}
+      onClose={closePanelMenu}
+    />
+  ) : null;
 
   if (minimized) {
     if (dockEdge) {
       return <EdgeBall edge={dockEdge} />;
     }
     return (
-      <div className="app mini">
+      <div className="app mini" onContextMenu={openPanelMenu}>
         <div className="panel mini">
           <MiniBar todayKey={todayKey} now={now} onExpand={expand} />
         </div>
+        {panelMenu}
       </div>
     );
   }
 
   return (
-    <div className="app">
+    <div className="app" onContextMenu={openPanelMenu}>
       <div className="panel">
         <div className="panel-scroll">
           <div className="panel-content" ref={contentRef}>
@@ -234,9 +271,6 @@ export default function App() {
                 setShowDatePanel(false);
               }}
               onMinimize={minimize}
-              onHide={() => {
-                void windowApi.hideToTray().catch(() => {});
-              }}
             />
 
             {showDatePanel && (
@@ -279,6 +313,7 @@ export default function App() {
           </div>
         </div>
       </div>
+      {panelMenu}
     </div>
   );
 }

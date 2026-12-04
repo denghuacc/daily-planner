@@ -169,7 +169,7 @@ describe("App", () => {
     expect(api.quit).toHaveBeenCalledTimes(1);
   });
 
-  it("closes the date panel when opening settings and hides to tray", async () => {
+  it("closes the date panel when opening settings", async () => {
     await renderApp();
 
     fireEvent.click(screen.getByTitle("切换日期"));
@@ -177,9 +177,61 @@ describe("App", () => {
 
     fireEvent.click(screen.getByLabelText("设置"));
     expect(document.querySelector('input[type="date"]')).toBeNull();
+  });
 
-    fireEvent.click(screen.getByLabelText("隐藏到系统托盘"));
+  it("hides to the tray from the right-click panel menu", async () => {
+    await renderApp();
+
+    fireEvent.contextMenu(document.querySelector(".panel")!, {
+      clientX: 40,
+      clientY: 60,
+    });
+    expect(screen.getByRole("menu", { name: "面板菜单" })).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "隐藏到系统托盘" }));
     expect(api.hideToTray).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("opens the panel menu from the compact bar", async () => {
+    await renderApp();
+    fireEvent.click(screen.getByLabelText("最小化面板"));
+    await act(async () => {});
+
+    fireEvent.contextMenu(document.querySelector(".app.mini")!, {
+      clientX: 40,
+      clientY: 20,
+    });
+    fireEvent.click(screen.getByRole("menuitem", { name: "隐藏到系统托盘" }));
+
+    expect(api.hideToTray).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes the panel menu on escape and outside pointer presses", async () => {
+    const { unmount } = await renderApp();
+    const panel = document.querySelector(".panel")!;
+
+    fireEvent.contextMenu(panel);
+    fireEvent.contextMenu(screen.getByRole("menu"));
+    expect(screen.getByRole("menu")).not.toBeNull();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    fireEvent.contextMenu(panel);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    // Unmount with the menu open so its listeners are detached.
+    fireEvent.contextMenu(panel);
+    unmount();
+  });
+
+  it("leaves the native menu to text inputs", async () => {
+    await renderApp();
+
+    fireEvent.contextMenu(document.querySelector("input")!);
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("minimizes to the ticker and expands back to the panel", async () => {
