@@ -1,0 +1,211 @@
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useRef, useState } from "react";
+import { DateNavigator } from "./components/DateNavigator";
+import { Header } from "./components/Header";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { AddTaskInput } from "./features/tasks/AddTaskInput";
+import { TaskList } from "./features/tasks/TaskList";
+import { useTasks } from "./features/tasks/useTasks";
+import { useNow } from "./hooks/useNow";
+import { useSettings } from "./hooks/useSettings";
+import { windowApi } from "./lib/api";
+import { toDateKey } from "./lib/datetime";
+
+export default function App() {
+  const now = useNow(1000);
+  const todayKey = toDateKey(now);
+  const [selectedDate, setSelectedDate] = useState(todayKey);
+  const previousToday = useRef(todayKey);
+  const [showDatePanel, setShowDatePanel] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  const {
+    settings,
+    error: settingsError,
+    reload: reloadSettings,
+    setTheme,
+    setOpacity,
+    setAutoHeight,
+    setAutostart,
+  } = useSettings();
+
+  const {
+    tasks,
+    loading,
+    error: tasksError,
+    reload: reloadTasks,
+    create,
+    update,
+    toggle,
+    remove,
+    reorder,
+    snooze,
+  } = useTasks(selectedDate);
+
+  // Roll over to the new day only when the user was looking at "today";
+  // someone browsing history stays where they are.
+  useEffect(() => {
+    if (todayKey !== previousToday.current) {
+      setSelectedDate((current) =>
+        current === previousToday.current ? todayKey : current,
+      );
+      previousToday.current = todayKey;
+    }
+  }, [todayKey]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    listen("tasks-changed", () => {
+      void reloadTasks();
+    })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [reloadTasks]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | undefined;
+    listen("settings-changed", () => {
+      void reloadSettings();
+    })
+      .then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [reloadSettings]);
+
+  useEffect(() => {
+    if (!settings) {
+      return;
+    }
+    document.documentElement.dataset.theme = settings.theme;
+    document.documentElement.style.setProperty(
+      "--window-alpha",
+      String(settings.opacity),
+    );
+  }, [settings]);
+
+  // Fit the window to its content only while auto height is on. The backend
+  // turns this off when the user resizes the window by hand.
+  const autoHeight = settings?.autoHeight === true;
+  useEffect(() => {
+    const element = contentRef.current;
+    if (!element) {
+      return;
+    }
+    let timer: number | undefined;
+    const fit = () => {
+      if (!autoHeight) {
+        return;
+      }
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+      timer = window.setTimeout(() => {
+        // 6px app padding top and bottom plus the 1px panel border each side.
+        void windowApi.setHeight(element.offsetHeight + 14).catch(() => {});
+      }, 90);
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    fit();
+    return () => {
+      observer.disconnect();
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+    };
+  }, [autoHeight, selectedDate]);
+
+  const done = tasks.filter((task) => task.completed).length;
+  const error = tasksError ?? settingsError ?? null;
+
+  return (
+    <div className="app">
+      <div className="panel">
+        <div className="panel-scroll">
+          <div className="panel-content" ref={contentRef}>
+            <Header
+              dateKey={selectedDate}
+              todayKey={todayKey}
+              now={now}
+              done={done}
+              total={tasks.length}
+              showDatePanel={showDatePanel}
+              showSettings={showSettings}
+              onToggleDate={() => {
+                setShowDatePanel((value) => !value);
+                setShowSettings(false);
+              }}
+              onToggleSettings={() => {
+                setShowSettings((value) => !value);
+                setShowDatePanel(false);
+              }}
+              onHide={() => {
+                void windowApi.hideToTray().catch(() => {});
+              }}
+            />
+
+            {showDatePanel && (
+              <DateNavigator
+                dateKey={selectedDate}
+                todayKey={todayKey}
+                onChange={setSelectedDate}
+              />
+            )}
+
+            {showSettings && settings && (
+              <SettingsPanel
+                settings={settings}
+                onTheme={(theme) => void setTheme(theme)}
+                onOpacity={(opacity) => void setOpacity(opacity)}
+                onAutoHeight={(enabled) => void setAutoHeight(enabled)}
+                onAutostart={(enabled) => void setAutostart(enabled)}
+                onQuit={() => {
+                  void windowApi.quit().catch(() => {});
+                }}
+              />
+            )}
+
+            <AddTaskInput dateKey={selectedDate} todayKey={todayKey} onAdd={create} />
+
+            {error && <div className="error-bar">{error}</div>}
+
+            <TaskList
+              tasks={tasks}
+              displayDate={selectedDate}
+              todayKey={todayKey}
+              now={now}
+              loading={loading}
+              onToggle={toggle}
+              onUpdate={update}
+              onDelete={remove}
+              onSnooze={snooze}
+              onReorder={reorder}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
