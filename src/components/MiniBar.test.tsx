@@ -63,7 +63,9 @@ describe("MiniBar", () => {
     renderMiniBar();
     await flush();
     expect(screen.getByText("今天没有任务")).not.toBeNull();
-    expect(screen.getByTitle("拖动窗口")).not.toBeNull();
+    expect(
+      screen.getByTitle("拖动窗口").getAttribute("data-tauri-drag-region"),
+    ).toBe("deep");
   });
 
   it("renders the current task with its time and no count", async () => {

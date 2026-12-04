@@ -39,7 +39,7 @@ export function MiniBar({ todayKey, now, onExpand }: MiniBarProps) {
     <div className="mini-bar">
       <span
         className="mini-drag"
-        data-tauri-drag-region
+        data-tauri-drag-region="deep"
         title="拖动窗口"
         aria-hidden="true"
       >

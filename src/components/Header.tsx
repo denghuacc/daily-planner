@@ -33,13 +33,10 @@ export function Header({
   return (
     <header className="header">
       <div className="drag-strip" data-tauri-drag-region />
-      <div className="top-row" data-tauri-drag-region>
-        <span
-          className="drag-handle"
-          data-tauri-drag-region
-          title="拖动窗口"
-          aria-hidden="true"
-        >
+      {/* "deep" so hits on descendants count as a drag: a bare value only
+          reacts to hits on this element, so the SVG grip would swallow it. */}
+      <div className="top-row" data-tauri-drag-region="deep">
+        <span className="drag-handle" title="拖动窗口" aria-hidden="true">
           <IconGrip size={11} />
         </span>
         <button
@@ -81,7 +78,7 @@ export function Header({
           <IconChevronDown size={16} />
         </button>
       </div>
-      <div className="meta-row" data-tauri-drag-region>
+      <div className="meta-row" data-tauri-drag-region="deep">
         <span className="progress" title="完成进度">
           {total === 0 ? "—" : `${done}/${total}`}
           <span className="progress-label"> 完成</span>

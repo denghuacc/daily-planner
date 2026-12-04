@@ -33,6 +33,15 @@ describe("Header", () => {
     expect(screen.queryByText("历史")).toBeNull();
   });
 
+  it("makes header text and icon hits start a window drag", () => {
+    const { container } = renderHeader();
+    for (const selector of [".top-row", ".meta-row"]) {
+      expect(
+        container.querySelector(selector)?.getAttribute("data-tauri-drag-region"),
+      ).toBe("deep");
+    }
+  });
+
   it("shows progress and history hints for other days", () => {
     renderHeader({
       dateKey: "2026-12-03",
