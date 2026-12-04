@@ -56,7 +56,8 @@ src/
   features/tasks/    快速添加、任务列表、行、编辑器、数据 hook
   hooks/             时钟、设置
   lib/               invoke 封装、日期工具、自然语言解析、错误处理
-  styles/app.css     全部样式（原生 CSS）
+  styles/            base.css 全局主题与重置；shared.module.css 共享基础样式
+                     （各组件样式与组件同目录，文件名为 *.module.css）
 src-tauri/
   src/db.rs          连接、迁移、任务与设置 SQL
   src/reminders.rs   轮询调度与通知策略

@@ -1,4 +1,5 @@
 import { windowApi } from "../lib/api";
+import styles from "./EdgeBall.module.css";
 import { IconChevronLeft, IconChevronRight } from "./Icons";
 
 export type DockEdge = "left" | "right";
@@ -16,18 +17,18 @@ interface EdgeBallProps {
 export function EdgeBall({ edge }: EdgeBallProps) {
   return (
     <div
-      className={`ball-app ${edge}`}
+      className={`${styles.ballApp} ${styles[edge]}`}
       data-tauri-drag-region="deep"
       title="点击展开任务条，拖出可移动"
       onMouseDown={() => {
         void windowApi.beginBallPull().catch(() => {});
       }}
     >
-      <div className="edge-ball">
+      <div className={styles.edgeBall}>
         {edge === "right" ? (
-          <IconChevronLeft size={14} className="edge-ball-hint" />
+          <IconChevronLeft size={14} className={styles.edgeBallHint} />
         ) : (
-          <IconChevronRight size={14} className="edge-ball-hint" />
+          <IconChevronRight size={14} className={styles.edgeBallHint} />
         )}
       </div>
     </div>

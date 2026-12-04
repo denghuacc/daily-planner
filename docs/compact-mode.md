@@ -99,7 +99,7 @@ Rust 在退出紧凑模式时先放大窗口，再提高最小高度。顺序反
 | `DOCK_CLEARANCE` | 24 | 拖动解除停靠后与屏幕边缘的间距 |
 | `CLICK_CLEARANCE` | 10 | 点击恢复迷你任务条与停靠边的间距 |
 
-边缘球直径 34 是 CSS 值，定义在 `src/styles/app.css`。它等于 46 的窗口高度减去上下各 6px 的应用内边距。
+边缘球直径 34 是 CSS 值，定义在 `src/components/EdgeBall.module.css`。它等于 46 的窗口高度减去上下各 6px 的应用内边距（内边距定义在 `src/App.module.css`）。
 
 实际窗口坐标是物理像素。Rust 先用 `scale_factor` 把逻辑常量换算成物理值，再和显示器、窗口矩形比较。
 
@@ -131,7 +131,7 @@ Rust 在退出紧凑模式时先放大窗口，再提高最小高度。顺序反
 
 ## 修改时注意
 
-- 改尺寸常量要同时检查 `src-tauri/src/dock.rs`、`src/styles/app.css` 和窗口最小尺寸，三处的数值目前是人工一致。
+- 改尺寸常量要同时检查 `src-tauri/src/dock.rs`、`src/components/EdgeBall.module.css`、`src/App.module.css` 和窗口最小尺寸，几处的数值目前是人工一致。
 - 改停靠判定先补 `dock.rs` 的纯几何测试，再动 `lib.rs` 的窗口编排。
 - 不要用窗口实时位置判断拉出。系统在松开时的瞬移会让判定跳变。
 - 不要在停靠状态下持久化几何。`is_docked` 的提前返回就是为此存在。

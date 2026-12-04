@@ -1,4 +1,6 @@
 import { formatClock, formatDateHeading } from "../lib/datetime";
+import shared from "../styles/shared.module.css";
+import styles from "./Header.module.css";
 import { IconGear, IconGrip, IconMinimize } from "./Icons";
 
 interface HeaderProps {
@@ -29,28 +31,34 @@ export function Header({
   const isToday = dateKey === todayKey;
 
   return (
-    <header className="header">
-      <div className="drag-strip" data-tauri-drag-region />
+    <header className={styles.header}>
+      <div className={styles.dragStrip} data-tauri-drag-region />
       {/* "deep" so hits on descendants count as a drag: a bare value only
           reacts to hits on this element, so the SVG grip would swallow it. */}
-      <div className="top-row" data-tauri-drag-region="deep">
-        <span className="drag-handle" title="拖动窗口" aria-hidden="true">
+      <div className={styles.topRow} data-tauri-drag-region="deep">
+        <span className={styles.dragHandle} title="拖动窗口" aria-hidden="true">
           <IconGrip size={11} />
         </span>
         <button
           type="button"
-          className={showDatePanel ? "date-btn open" : "date-btn"}
+          className={
+            showDatePanel ? `${styles.dateBtn} ${styles.dateBtnOpen}` : styles.dateBtn
+          }
           onClick={onToggleDate}
           title="切换日期"
         >
           {formatDateHeading(dateKey)}
         </button>
-        <span className="clock" title="当前时间">
+        <span className={styles.clock} title="当前时间">
           {formatClock(now)}
         </span>
         <button
           type="button"
-          className={showSettings ? "icon-btn active" : "icon-btn"}
+          className={
+            showSettings
+              ? `${shared.iconBtn} ${shared.iconBtnActive}`
+              : shared.iconBtn
+          }
           onClick={onToggleSettings}
           title="设置"
           aria-label="设置"
@@ -59,7 +67,7 @@ export function Header({
         </button>
         <button
           type="button"
-          className="icon-btn"
+          className={shared.iconBtn}
           onClick={onMinimize}
           title="最小化面板"
           aria-label="最小化面板"
@@ -67,14 +75,16 @@ export function Header({
           <IconMinimize size={15} />
         </button>
       </div>
-      <div className="meta-row" data-tauri-drag-region="deep">
-        <span className="progress" title="完成进度">
+      <div className={styles.metaRow} data-tauri-drag-region="deep">
+        <span className={styles.progress} title="完成进度">
           {total === 0 ? "—" : `${done}/${total}`}
-          <span className="progress-label"> 完成</span>
+          <span className={styles.progressLabel}> 完成</span>
         </span>
-        {!isToday && <span className="badge">历史</span>}
+        {!isToday && <span className={styles.badge}>历史</span>}
         {!isToday && (
-          <span className="meta-hint">查看 {formatShortLabel(dateKey)} 的任务</span>
+          <span className={styles.metaHint}>
+            查看 {formatShortLabel(dateKey)} 的任务
+          </span>
         )}
       </div>
     </header>

@@ -47,8 +47,11 @@ Rust checks live in `src-tauri` and run separately:
 
 - TypeScript is strict (`tsc --noEmit`). Keep exported interfaces small and
   explicit.
-- Styles are plain CSS in `src/styles/app.css`, driven by the CSS variables and
-  the `data-theme` / `--window-alpha` hooks. Do not add a CSS framework.
+- Styles are CSS Modules. Each component owns a `<Name>.module.css` file next
+  to it; global tokens and the reset live in `src/styles/base.css`, and the
+  few cross-component primitives live in `src/styles/shared.module.css`. Colors
+  come from the CSS variables driven by the `data-theme` / `--window-alpha`
+  hooks. Do not add a CSS framework.
 - Use Bun for scripts and package management.
 - Commit messages follow Conventional Commits (`type: subject`). Husky runs
   ESLint on staged TypeScript and commitlint on the message.

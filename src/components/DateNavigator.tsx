@@ -1,4 +1,6 @@
 import { addDays } from "../lib/datetime";
+import shared from "../styles/shared.module.css";
+import styles from "./DateNavigator.module.css";
 import { IconChevronLeft, IconChevronRight } from "./Icons";
 
 interface DateNavigatorProps {
@@ -9,10 +11,10 @@ interface DateNavigatorProps {
 
 export function DateNavigator({ dateKey, todayKey, onChange }: DateNavigatorProps) {
   return (
-    <div className="panel-box date-panel">
+    <div className={`${shared.panelBox} ${styles.datePanel}`}>
       <button
         type="button"
-        className="icon-btn"
+        className={shared.iconBtn}
         onClick={() => onChange(addDays(dateKey, -1))}
         title="前一天"
         aria-label="前一天"
@@ -21,7 +23,7 @@ export function DateNavigator({ dateKey, todayKey, onChange }: DateNavigatorProp
       </button>
       <input
         type="date"
-        className="date-input"
+        className={styles.dateInput}
         value={dateKey}
         onChange={(event) => {
           if (event.target.value) {
@@ -31,7 +33,7 @@ export function DateNavigator({ dateKey, todayKey, onChange }: DateNavigatorProp
       />
       <button
         type="button"
-        className="icon-btn"
+        className={shared.iconBtn}
         onClick={() => onChange(addDays(dateKey, 1))}
         title="后一天"
         aria-label="后一天"
@@ -40,7 +42,7 @@ export function DateNavigator({ dateKey, todayKey, onChange }: DateNavigatorProp
       </button>
       <button
         type="button"
-        className="text-btn"
+        className={shared.textBtn}
         onClick={() => onChange(todayKey)}
         disabled={dateKey === todayKey}
       >

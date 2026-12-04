@@ -1,0 +1,128 @@
+.editor {
+  flex: 0 0 calc(100% - 25px);
+  margin: 6px 0 2px 25px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(var(--surface), 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editorTitle {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: rgb(var(--surface));
+  outline: none;
+  font-size: 12.5px;
+}
+
+.editorTitle:focus {
+  border-color: var(--accent);
+}
+
+.editorRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.field input[type="time"] {
+  background: rgb(var(--surface));
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 11.5px;
+  color: var(--text);
+  outline: none;
+}
+
+.field input[type="time"]:focus {
+  border-color: var(--accent);
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.toggleDisabled {
+  color: var(--faint);
+}
+
+.toggle input {
+  accent-color: var(--accent);
+  width: 14px;
+  height: 14px;
+}
+
+.reminderStatus {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.snoozeRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.chipBtn {
+  font-size: 10.5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.chipBtn:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+}
+
+.editorActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.btn {
+  font-size: 11.5px;
+  padding: 4px 12px;
+  border-radius: 7px;
+}
+
+.btnPrimary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+.editorError {
+  font-size: 11px;
+  color: var(--danger);
+  padding: 4px 4px 0;
+}

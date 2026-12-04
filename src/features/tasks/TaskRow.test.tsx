@@ -2,6 +2,7 @@ import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Task } from "../../types";
 import { TaskRow } from "./TaskRow";
+import styles from "./TaskRow.module.css";
 
 const now = new Date(2026, 11, 4, 12, 0);
 
@@ -52,7 +53,7 @@ describe("TaskRow", () => {
   it("renders an open task and forwards clicks", () => {
     const { row, props, getByRole, getByTitle } = renderRow();
 
-    expect(row.className).toBe("task-row");
+    expect(row.className).toBe(styles.taskRow);
     expect(row.getAttribute("draggable")).toBe("false");
     expect(getByTitle("13:00").textContent).toBe("13:00");
     expect(getByTitle("编辑任务").textContent).toBe("开会");
@@ -66,7 +67,7 @@ describe("TaskRow", () => {
   it("marks completed tasks", () => {
     const { row, getByRole } = renderRow({ completed: true });
 
-    expect(row.className).toContain("completed");
+    expect(row.className).toContain(styles.completed);
     expect(getByRole("button", { name: "标记为未完成" })).not.toBeNull();
   });
 
@@ -78,7 +79,7 @@ describe("TaskRow", () => {
 
   it("marks past scheduled times as overdue", () => {
     const { row } = renderRow({ scheduledTime: "11:59" });
-    expect(row.className).toContain("overdue");
+    expect(row.className).toContain(styles.overdue);
   });
 
   it("shows the reminder mark while a reminder is pending", () => {
@@ -103,9 +104,9 @@ describe("TaskRow", () => {
       { editing: true, canDrag: true, dragging: true, dropTarget: true },
     );
 
-    expect(row.className).toContain("editing");
-    expect(row.className).toContain("dragging");
-    expect(row.className).toContain("drop-target");
+    expect(row.className).toContain(styles.editing);
+    expect(row.className).toContain(styles.dragging);
+    expect(row.className).toContain(styles.dropTarget);
     expect(row.getAttribute("draggable")).toBe("true");
 
     fireEvent.dragStart(row);

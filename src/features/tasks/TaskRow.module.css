@@ -1,0 +1,84 @@
+.taskRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  min-height: 32px;
+  transition: background 0.1s ease;
+}
+
+.taskRow:hover,
+.taskRow.editing {
+  background: var(--hover);
+}
+
+.taskRow.dragging {
+  opacity: 0.4;
+}
+
+.taskRow.dropTarget {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+.time {
+  width: 37px;
+  flex: none;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.taskRow.overdue .time {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.titleBtn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  text-align: left;
+  padding: 2px 0 0;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.title {
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+
+.taskRow.completed .title {
+  color: var(--faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--faint);
+}
+
+.reminderMark {
+  color: var(--faint);
+  display: inline-flex;
+}
+
+.reminderDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: inline-block;
+}
+
+.snoozeChip {
+  font-size: 10px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 5px;
+  padding: 0 5px;
+  white-space: nowrap;
+}

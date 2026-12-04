@@ -2,6 +2,8 @@ import { listen } from "@tauri-apps/api/event";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import styles from "./App.module.css";
+import edgeBallStyles from "./components/EdgeBall.module.css";
 import { settingsApi, tasksApi, windowApi } from "./lib/api";
 import type { Settings, Task } from "./types";
 
@@ -182,7 +184,7 @@ describe("App", () => {
   it("hides to the tray from the right-click panel menu", async () => {
     await renderApp();
 
-    fireEvent.contextMenu(document.querySelector(".panel")!, {
+    fireEvent.contextMenu(document.querySelector(`.${styles.panel}`)!, {
       clientX: 40,
       clientY: 60,
     });
@@ -198,7 +200,9 @@ describe("App", () => {
     fireEvent.click(screen.getByLabelText("最小化面板"));
     await act(async () => {});
 
-    fireEvent.contextMenu(document.querySelector(".app.mini")!, {
+    // The compact bar has no panel element; its context menu bubbles to the
+    // app root, which owns the handler in both window modes.
+    fireEvent.contextMenu(screen.getByLabelText("展开面板"), {
       clientX: 40,
       clientY: 20,
     });
@@ -209,7 +213,7 @@ describe("App", () => {
 
   it("closes the panel menu on escape and outside pointer presses", async () => {
     const { unmount } = await renderApp();
-    const panel = document.querySelector(".panel")!;
+    const panel = document.querySelector(`.${styles.panel}`)!;
 
     fireEvent.contextMenu(panel);
     fireEvent.contextMenu(screen.getByRole("menu"));
@@ -270,7 +274,11 @@ describe("App", () => {
     });
     expect(screen.getByTitle("点击展开任务条，拖出可移动")).not.toBeNull();
     expect(screen.queryByLabelText("展开面板")).toBeNull();
-    expect(document.querySelector(".ball-app.right")).not.toBeNull();
+    expect(
+      document.querySelector(
+        `.${edgeBallStyles.ballApp}.${edgeBallStyles.right}`,
+      ),
+    ).not.toBeNull();
 
     act(() => {
       handlers.get("compact-undocked")!({ payload: null });

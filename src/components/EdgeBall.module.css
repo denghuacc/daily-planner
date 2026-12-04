@@ -1,0 +1,62 @@
+.ballApp {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  background: transparent;
+}
+
+/* The diameter matches the compact bar's visible height (34px: 46px window
+   minus the 6px app padding on each side), so the ball reads as the same
+   object as the bar. The left offset is not a centering shortcut: it keeps
+   the circle centered in the 48px window, while Windows may still keep the
+   window bar-sized during the drag, so the ball stays on the screen edge
+   inside the visible sliver. */
+.edgeBall {
+  position: absolute;
+  top: 50%;
+  left: 7px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(var(--surface), var(--window-alpha));
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  color: var(--muted);
+  transform: translateY(-50%);
+  transition: background 0.14s ease, border-color 0.14s ease,
+    box-shadow 0.14s ease, color 0.14s ease, transform 0.14s ease;
+}
+
+.edgeBall:hover {
+  background: rgb(var(--surface));
+  border-color: var(--accent);
+  box-shadow: var(--shadow), 0 0 0 4px var(--accent-soft);
+  color: var(--accent);
+  transform: translateY(-50%) scale(1.04);
+}
+
+.edgeBallHint {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.ballApp.right .edgeBallHint {
+  left: 25%;
+}
+
+.ballApp.left .edgeBallHint {
+  left: 75%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edgeBall {
+    transition: none;
+  }
+
+  .edgeBall:hover {
+    transform: translateY(-50%);
+  }
+}

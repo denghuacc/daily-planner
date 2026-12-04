@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Task } from "../../types";
 import { TaskList } from "./TaskList";
+import rowStyles from "./TaskRow.module.css";
 
 const now = new Date(2026, 11, 4, 12, 0);
 
@@ -45,7 +46,8 @@ function setup(tasks: Task[], overrides: Record<string, unknown> = {}) {
   return {
     ...utils,
     props,
-    rows: () => utils.container.querySelectorAll<HTMLLIElement>("li.task-row"),
+    rows: () =>
+      utils.container.querySelectorAll<HTMLLIElement>(`li.${rowStyles.taskRow}`),
   };
 }
 
@@ -124,18 +126,18 @@ describe("TaskList", () => {
     const [rowA, rowB, rowC] = rows();
 
     fireEvent.dragStart(rowB, { dataTransfer });
-    expect(rowB.className).toContain("dragging");
+    expect(rowB.className).toContain(rowStyles.dragging);
 
     fireEvent.dragOver(rowA, { dataTransfer });
-    expect(rowA.className).toContain("drop-target");
+    expect(rowA.className).toContain(rowStyles.dropTarget);
     expect(dataTransfer.dropEffect).toBe("move");
 
     fireEvent.drop(rowA, { dataTransfer });
     expect(props.onReorder).toHaveBeenCalledWith([2, 1]);
 
-    expect(rows()[0].className).not.toContain("dragging");
-    expect(rows()[0].className).not.toContain("drop-target");
-    expect(rowC.className).not.toContain("drop-target");
+    expect(rows()[0].className).not.toContain(rowStyles.dragging);
+    expect(rows()[0].className).not.toContain(rowStyles.dropTarget);
+    expect(rowC.className).not.toContain(rowStyles.dropTarget);
   });
 
   it("ignores drags without a source, onto itself, or across time groups", () => {
@@ -157,12 +159,12 @@ describe("TaskList", () => {
 
     fireEvent.dragStart(rowA, { dataTransfer });
     fireEvent.dragOver(rowC, { dataTransfer });
-    expect(rowC.className).not.toContain("drop-target");
+    expect(rowC.className).not.toContain(rowStyles.dropTarget);
     fireEvent.drop(rowC, { dataTransfer });
     expect(props.onReorder).not.toHaveBeenCalled();
 
     fireEvent.dragEnd(rowA, { dataTransfer });
-    expect(rowA.className).not.toContain("dragging");
+    expect(rowA.className).not.toContain(rowStyles.dragging);
   });
 
   it("toggles completion through the row check button", () => {

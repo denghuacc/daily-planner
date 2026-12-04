@@ -1,4 +1,6 @@
+import shared from "../styles/shared.module.css";
 import type { Settings, Theme } from "../types";
+import styles from "./SettingsPanel.module.css";
 
 interface SettingsPanelProps {
   settings: Settings;
@@ -18,20 +20,28 @@ export function SettingsPanel({
   onQuit,
 }: SettingsPanelProps) {
   return (
-    <div className="panel-box settings-panel">
-      <div className="setting-row">
-        <span className="setting-label">主题</span>
-        <div className="segmented" role="group" aria-label="主题">
+    <div className={`${shared.panelBox} ${styles.settingsPanel}`}>
+      <div className={styles.settingRow}>
+        <span className={styles.settingLabel}>主题</span>
+        <div className={styles.segmented} role="group" aria-label="主题">
           <button
             type="button"
-            className={settings.theme === "light" ? "segment active" : "segment"}
+            className={
+              settings.theme === "light"
+                ? `${styles.segment} ${styles.segmentActive}`
+                : styles.segment
+            }
             onClick={() => onTheme("light")}
           >
             浅色
           </button>
           <button
             type="button"
-            className={settings.theme === "dark" ? "segment active" : "segment"}
+            className={
+              settings.theme === "dark"
+                ? `${styles.segment} ${styles.segmentActive}`
+                : styles.segment
+            }
             onClick={() => onTheme("dark")}
           >
             深色
@@ -39,8 +49,8 @@ export function SettingsPanel({
         </div>
       </div>
 
-      <label className="setting-row">
-        <span className="setting-label">透明度</span>
+      <label className={styles.settingRow}>
+        <span className={styles.settingLabel}>透明度</span>
         <input
           type="range"
           min={50}
@@ -49,11 +59,13 @@ export function SettingsPanel({
           value={Math.round(settings.opacity * 100)}
           onChange={(event) => onOpacity(Number(event.target.value) / 100)}
         />
-        <span className="setting-value">{Math.round(settings.opacity * 100)}%</span>
+        <span className={styles.settingValue}>
+          {Math.round(settings.opacity * 100)}%
+        </span>
       </label>
 
-      <label className="setting-row">
-        <span className="setting-label">高度自适应</span>
+      <label className={styles.settingRow}>
+        <span className={styles.settingLabel}>高度自适应</span>
         <input
           type="checkbox"
           checked={settings.autoHeight}
@@ -61,8 +73,8 @@ export function SettingsPanel({
         />
       </label>
 
-      <label className="setting-row">
-        <span className="setting-label">开机启动</span>
+      <label className={styles.settingRow}>
+        <span className={styles.settingLabel}>开机启动</span>
         <input
           type="checkbox"
           checked={settings.autostart}
@@ -70,12 +82,12 @@ export function SettingsPanel({
         />
       </label>
 
-      <div className="setting-row">
-        <span className="setting-label">数据</span>
-        <span className="setting-value">本地 SQLite</span>
+      <div className={styles.settingRow}>
+        <span className={styles.settingLabel}>数据</span>
+        <span className={styles.settingValue}>本地 SQLite</span>
       </div>
 
-      <button type="button" className="quit-btn" onClick={onQuit}>
+      <button type="button" className={styles.quitBtn} onClick={onQuit}>
         退出应用
       </button>
     </div>

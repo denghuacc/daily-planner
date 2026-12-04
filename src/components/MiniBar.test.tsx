@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tasksApi } from "../lib/api";
+import shared from "../styles/shared.module.css";
 import type { Task } from "../types";
 import { MiniBar } from "./MiniBar";
+import styles from "./MiniBar.module.css";
 
 const api = { list: vi.spyOn(tasksApi, "list") };
 const todayKey = "2026-12-04";
@@ -75,17 +77,17 @@ describe("MiniBar", () => {
 
     expect(screen.getByText("写周报")).not.toBeNull();
     expect(screen.getByText("13:00")).not.toBeNull();
-    expect(container.querySelector(".mini-count")).toBeNull();
-    expect(container.querySelector(".mini-task")?.className).not.toContain(
-      "completed",
-    );
+    expect(container.querySelector(`.${styles.miniCount}`)).toBeNull();
+    expect(
+      container.querySelector(`.${styles.miniTask}`)?.className,
+    ).not.toContain(styles.completed);
   });
 
   it("omits the time when the task has none", async () => {
     api.list.mockResolvedValue([makeTask({ scheduledTime: null })]);
     const { container } = renderMiniBar();
     await flush();
-    expect(container.querySelector(".mini-time")).toBeNull();
+    expect(container.querySelector(`.${styles.miniTime}`)).toBeNull();
   });
 
   it("marks completed tasks with a filled check", async () => {
@@ -93,11 +95,12 @@ describe("MiniBar", () => {
     const { container } = renderMiniBar();
     await flush();
 
-    expect(container.querySelector(".mini-task")?.className).toContain(
-      "completed",
+    expect(container.querySelector(`.${styles.miniTask}`)?.className).toContain(
+      styles.completed,
     );
-    expect(container.querySelector(".mini-check.checked")).not.toBeNull();
-    expect(container.querySelector(".mini-check svg")).not.toBeNull();
+    const check = container.querySelector(`.${styles.miniCheck}`)!;
+    expect(check.classList.contains(shared.checkChecked)).toBe(true);
+    expect(check.querySelector("svg")).not.toBeNull();
   });
 
   it("marks overdue times as danger", async () => {
@@ -106,8 +109,8 @@ describe("MiniBar", () => {
     ]);
     const { container } = renderMiniBar();
     await flush();
-    expect(container.querySelector(".mini-task")?.className).toContain(
-      "overdue",
+    expect(container.querySelector(`.${styles.miniTask}`)?.className).toContain(
+      styles.overdue,
     );
   });
 

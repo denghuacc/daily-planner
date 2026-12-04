@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTasks } from "../features/tasks/useTasks";
 import { isTaskOverdue } from "../lib/datetime";
+import shared from "../styles/shared.module.css";
 import { IconCheck, IconGrip, IconPlus } from "./Icons";
+import styles from "./MiniBar.module.css";
 
 const CYCLE_MS = 4000;
 
@@ -36,9 +38,9 @@ export function MiniBar({ todayKey, now, onExpand }: MiniBarProps) {
   const overdue = tasks.length > 0 && isTaskOverdue(task, todayKey, now);
 
   return (
-    <div className="mini-bar">
+    <div className={styles.miniBar}>
       <span
-        className="mini-drag"
+        className={styles.miniDrag}
         data-tauri-drag-region="deep"
         title="拖动窗口"
         aria-hidden="true"
@@ -47,54 +49,60 @@ export function MiniBar({ todayKey, now, onExpand }: MiniBarProps) {
       </span>
       <button
         type="button"
-        className="mini-stage"
+        className={styles.miniStage}
         onClick={onExpand}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         title="展开面板"
         aria-label="展开面板"
       >
-        <span className="mini-body">
+        <span className={styles.miniBody}>
           {error ? (
-            <span className="mini-message mini-error">{error}</span>
+            <span className={`${styles.miniMessage} ${styles.miniError}`}>
+              {error}
+            </span>
           ) : loading && tasks.length === 0 ? (
-            <span className="mini-message">载入中…</span>
+            <span className={styles.miniMessage}>载入中…</span>
           ) : tasks.length === 0 ? (
-            <span className="mini-message">今天没有任务</span>
+            <span className={styles.miniMessage}>今天没有任务</span>
           ) : (
             <span
               key={task.id}
               className={[
-                "mini-task",
-                task.completed ? "completed" : "",
-                overdue ? "overdue" : "",
+                styles.miniTask,
+                task.completed ? styles.completed : "",
+                overdue ? styles.overdue : "",
               ]
                 .filter(Boolean)
                 .join(" ")}
             >
               <span
-                className={
-                  task.completed ? "check checked mini-check" : "check mini-check"
-                }
+                className={[
+                  shared.check,
+                  styles.miniCheck,
+                  task.completed ? shared.checkChecked : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 aria-hidden="true"
               >
                 {task.completed && <IconCheck size={10} />}
               </span>
               {task.scheduledTime && (
-                <span className="mini-time">{task.scheduledTime}</span>
+                <span className={styles.miniTime}>{task.scheduledTime}</span>
               )}
-              <span className="mini-title" title={task.title}>
+              <span className={styles.miniTitle} title={task.title}>
                 {task.title}
               </span>
             </span>
           )}
         </span>
         {tasks.length > 1 && !error && (
-          <span className="mini-count">
+          <span className={styles.miniCount}>
             {currentIndex + 1}/{tasks.length}
           </span>
         )}
-        <IconPlus size={14} className="mini-expand" />
+        <IconPlus size={14} className={styles.miniExpand} />
       </button>
     </div>
   );

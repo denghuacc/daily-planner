@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { IconBell, IconBellOff, IconPlus } from "../../components/Icons";
 import { parseTaskInput } from "../../lib/parseTaskInput";
 import { toMessage } from "../../lib/errors";
+import styles from "./AddTaskInput.module.css";
 
 interface AddTaskInputProps {
   dateKey: string;
@@ -49,8 +50,8 @@ export function AddTaskInput({ dateKey, todayKey, onAdd }: AddTaskInputProps) {
   }
 
   return (
-    <div className="add-block">
-      <div className="add-row">
+    <div className={styles.addBlock}>
+      <div className={styles.addRow}>
         <input
           ref={inputRef}
           value={text}
@@ -70,7 +71,11 @@ export function AddTaskInput({ dateKey, todayKey, onAdd }: AddTaskInputProps) {
         />
         <button
           type="button"
-          className={hasTime && reminder ? "bell-btn on" : "bell-btn"}
+          className={
+            hasTime && reminder
+              ? `${styles.bellBtn} ${styles.bellBtnOn}`
+              : styles.bellBtn
+          }
           disabled={!hasTime}
           onClick={() => setReminder((value) => !value)}
           title={hasTime ? (reminder ? "提醒已开启" : "提醒已关闭") : "设置时间后可提醒"}
@@ -81,7 +86,7 @@ export function AddTaskInput({ dateKey, todayKey, onAdd }: AddTaskInputProps) {
         </button>
         <button
           type="button"
-          className="add-btn"
+          className={styles.addBtn}
           onClick={() => void submit()}
           disabled={!canSubmit}
           title="添加任务"
@@ -91,7 +96,7 @@ export function AddTaskInput({ dateKey, todayKey, onAdd }: AddTaskInputProps) {
         </button>
       </div>
       {text.trim().length > 0 && (
-        <div className="add-hint">
+        <div className={styles.addHint}>
           <span>
             {hasTime
               ? parsed.title.length > 0
@@ -102,7 +107,7 @@ export function AddTaskInput({ dateKey, todayKey, onAdd }: AddTaskInputProps) {
           {dateKey !== todayKey && <span>添加到 {shortDate(dateKey)}</span>}
         </div>
       )}
-      {error && <div className="add-error">{error}</div>}
+      {error && <div className={styles.addError}>{error}</div>}
     </div>
   );
 }

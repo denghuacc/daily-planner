@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import styles from "./PanelMenu.module.css";
 
 interface PanelMenuProps {
   x: number;
@@ -53,7 +54,7 @@ export function PanelMenu({ x, y, onHideToTray, onClose }: PanelMenuProps) {
   return (
     <div
       ref={menuRef}
-      className="panel-menu"
+      className={styles.panelMenu}
       style={{ left: position.left, top: position.top }}
       role="menu"
       aria-label="面板菜单"
@@ -66,7 +67,7 @@ export function PanelMenu({ x, y, onHideToTray, onClose }: PanelMenuProps) {
     >
       <button
         type="button"
-        className="panel-menu-item"
+        className={styles.panelMenuItem}
         role="menuitem"
         onClick={onHideToTray}
       >

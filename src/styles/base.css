@@ -1,0 +1,114 @@
+/* Design tokens, resets, and native control theming shared by the whole app.
+   Component styles live next to their components in *.module.css files. */
+
+:root {
+  color-scheme: light;
+  --surface: 252, 251, 248;
+  --window-alpha: 0.92;
+  --text: #1d2025;
+  --muted: #767b85;
+  --faint: #a3a8b1;
+  --line: rgba(20, 22, 28, 0.08);
+  --line-strong: rgba(20, 22, 28, 0.15);
+  --hover: rgba(20, 22, 28, 0.05);
+  --accent: #4c7cf3;
+  --accent-strong: #3c6ce0;
+  --accent-soft: rgba(76, 124, 243, 0.12);
+  --danger: #c2410c;
+  --shadow: 0 3px 8px rgba(15, 18, 25, 0.16), 0 1px 2px rgba(15, 18, 25, 0.1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: 27, 28, 33;
+  --text: #eceef2;
+  --muted: #9aa0ab;
+  --faint: #6c727d;
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.17);
+  --hover: rgba(255, 255, 255, 0.06);
+  --accent: #7aa2ff;
+  --accent-strong: #8fb2ff;
+  --accent-soft: rgba(122, 162, 255, 0.16);
+  --danger: #ff8a65;
+  --shadow: 0 3px 8px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  background: transparent;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI",
+    system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+input {
+  user-select: text;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+:root[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.6;
+}

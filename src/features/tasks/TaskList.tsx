@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { DragEvent } from "react";
 import type { Task } from "../../types";
+import styles from "./TaskList.module.css";
 import { TaskEditor } from "./TaskEditor";
 import { TaskRow } from "./TaskRow";
 
@@ -43,16 +44,16 @@ export function TaskList({
   const [dropTargetId, setDropTargetId] = useState<number | null>(null);
 
   if (loading && tasks.length === 0) {
-    return <div className="list-state">载入中…</div>;
+    return <div className={styles.listState}>载入中…</div>;
   }
 
   if (tasks.length === 0) {
     return (
-      <div className="list-state empty">
-        <span className="empty-title">
+      <div className={styles.listState}>
+        <span className={styles.emptyTitle}>
           {displayDate === todayKey ? "今天还没有任务" : "这一天没有任务"}
         </span>
-        <span className="empty-hint">在上方输入，例如 09:30 整理需求</span>
+        <span className={styles.emptyHint}>在上方输入，例如 09:30 整理需求</span>
       </div>
     );
   }
@@ -104,7 +105,7 @@ export function TaskList({
   }
 
   return (
-    <ul className="task-list">
+    <ul className={styles.taskList}>
       {tasks.map((task) => {
         const editing = editingId === task.id;
         return (

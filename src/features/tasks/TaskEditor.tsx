@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { formatClockFromMs, toDateKey } from "../../lib/datetime";
+import shared from "../../styles/shared.module.css";
 import type { Task } from "../../types";
+import styles from "./TaskEditor.module.css";
 
 interface TaskEditorProps {
   task: Task;
@@ -108,7 +110,7 @@ export function TaskEditor({
 
   return (
     <form
-      className="editor"
+      className={styles.editor}
       onSubmit={handleSave}
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {
@@ -118,7 +120,7 @@ export function TaskEditor({
       }}
     >
       <input
-        className="editor-title"
+        className={styles.editorTitle}
         value={title}
         autoFocus
         maxLength={200}
@@ -127,8 +129,8 @@ export function TaskEditor({
         placeholder="任务名称"
       />
 
-      <div className="editor-row">
-        <label className="field">
+      <div className={styles.editorRow}>
+        <label className={styles.field}>
           <span>时间</span>
           <input
             type="time"
@@ -141,7 +143,13 @@ export function TaskEditor({
             }}
           />
         </label>
-        <label className={time && !task.completed ? "toggle" : "toggle disabled"}>
+        <label
+          className={
+            time && !task.completed
+              ? styles.toggle
+              : `${styles.toggle} ${styles.toggleDisabled}`
+          }
+        >
           <input
             type="checkbox"
             checked={reminder && Boolean(time) && !task.completed}
@@ -152,14 +160,14 @@ export function TaskEditor({
         </label>
       </div>
 
-      <div className="reminder-status">{status}</div>
+      <div className={styles.reminderStatus}>{status}</div>
 
       {canSnooze && (
-        <div className="snooze-row">
+        <div className={styles.snoozeRow}>
           <span>延后提醒</span>
           <button
             type="button"
-            className="chip-btn"
+            className={styles.chipBtn}
             disabled={busy}
             onClick={() => void handleSnooze(5)}
           >
@@ -167,7 +175,7 @@ export function TaskEditor({
           </button>
           <button
             type="button"
-            className="chip-btn"
+            className={styles.chipBtn}
             disabled={busy}
             onClick={() => void handleSnooze(10)}
           >
@@ -176,22 +184,31 @@ export function TaskEditor({
         </div>
       )}
 
-      {error && <div className="editor-error">{error}</div>}
+      {error && <div className={styles.editorError}>{error}</div>}
 
-      <div className="editor-actions">
+      <div className={styles.editorActions}>
         <button
           type="button"
-          className="text-btn danger"
+          className={`${shared.textBtn} ${shared.textBtnDanger}`}
           onClick={() => void handleDelete()}
           disabled={busy}
         >
           {confirmDelete ? "确认删除" : "删除"}
         </button>
-        <span className="spacer" />
-        <button type="button" className="text-btn" onClick={onClose} disabled={busy}>
+        <span className={styles.spacer} />
+        <button
+          type="button"
+          className={shared.textBtn}
+          onClick={onClose}
+          disabled={busy}
+        >
           取消
         </button>
-        <button type="submit" className="btn primary" disabled={busy}>
+        <button
+          type="submit"
+          className={`${styles.btn} ${styles.btnPrimary}`}
+          disabled={busy}
+        >
           保存
         </button>
       </div>

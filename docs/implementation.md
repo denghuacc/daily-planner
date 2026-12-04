@@ -4,7 +4,7 @@
 
 ## 启动链路
 
-前端从 `src/main.tsx` 开始。它把 `App` 挂到 `#root`，加载 `src/styles/app.css`，并开启 StrictMode。`App` 建立三个常驻数据源：
+前端从 `src/main.tsx` 开始。它把 `App` 挂到 `#root`，加载 `src/styles/base.css`（全局主题变量与重置），并开启 StrictMode。`App` 建立三个常驻数据源：
 
 - `useNow(1000)` 每秒更新时钟，用于显示时间和判断逾期。
 - `useSettings()` 读取主题、透明度、高度自适应和开机启动。
@@ -30,7 +30,8 @@ src/
   features/tasks/         快速添加、列表、行、编辑器、useTasks
   hooks/                  useNow、useSettings
   lib/                    Tauri 命令封装、日期工具、自然语言解析、错误文案
-  styles/app.css          全部样式与主题变量
+  styles/                 base.css 全局主题变量与重置、shared.module.css 共享基础样式
+                          （组件样式放在组件同目录的 *.module.css）
 src-tauri/
   src/lib.rs              窗口、托盘、单实例、几何持久化、停靠编排
   src/main.rs             调用 daily_planner_lib::run

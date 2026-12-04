@@ -1,0 +1,87 @@
+.addBlock {
+  margin-top: 2px;
+}
+
+.addRow {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  background: var(--hover);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.addRow:focus-within {
+  background: transparent;
+  border-color: var(--accent);
+}
+
+.addRow input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-size: 12.5px;
+}
+
+.addRow input::placeholder {
+  color: var(--faint);
+}
+
+.bellBtn {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--faint);
+  flex: none;
+}
+
+.bellBtnOn {
+  color: var(--accent);
+}
+
+.bellBtn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.bellBtnOn:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.addBtn {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #fff;
+  flex: none;
+  margin-left: 2px;
+}
+
+.addBtn:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+
+.addHint {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 0;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.addError {
+  font-size: 11px;
+  color: var(--danger);
+  padding: 4px 4px 0;
+}

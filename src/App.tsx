@@ -1,4 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
+import styles from "./App.module.css";
 import {
   useCallback,
   useEffect,
@@ -240,8 +241,8 @@ export default function App() {
       return <EdgeBall edge={dockEdge} />;
     }
     return (
-      <div className="app mini" onContextMenu={openPanelMenu}>
-        <div className="panel mini">
+      <div className={styles.app} onContextMenu={openPanelMenu}>
+        <div className={styles.panel}>
           <MiniBar todayKey={todayKey} now={now} onExpand={expand} />
         </div>
         {panelMenu}
@@ -250,10 +251,10 @@ export default function App() {
   }
 
   return (
-    <div className="app" onContextMenu={openPanelMenu}>
-      <div className="panel">
-        <div className="panel-scroll">
-          <div className="panel-content" ref={contentRef}>
+    <div className={styles.app} onContextMenu={openPanelMenu}>
+      <div className={styles.panel}>
+        <div className={styles.panelScroll}>
+          <div className={styles.panelContent} ref={contentRef}>
             <Header
               dateKey={selectedDate}
               todayKey={todayKey}
@@ -296,7 +297,7 @@ export default function App() {
 
             <AddTaskInput dateKey={selectedDate} todayKey={todayKey} onAdd={create} />
 
-            {error && <div className="error-bar">{error}</div>}
+            {error && <div className={styles.errorBar}>{error}</div>}
 
             <TaskList
               tasks={tasks}

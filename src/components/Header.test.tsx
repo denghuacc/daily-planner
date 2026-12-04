@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import shared from "../styles/shared.module.css";
 import { Header } from "./Header";
+import styles from "./Header.module.css";
 
 const now = new Date(2026, 11, 4, 9, 5);
 
@@ -34,9 +36,11 @@ describe("Header", () => {
 
   it("makes header text and icon hits start a window drag", () => {
     const { container } = renderHeader();
-    for (const selector of [".top-row", ".meta-row"]) {
+    for (const className of [styles.topRow, styles.metaRow]) {
       expect(
-        container.querySelector(selector)?.getAttribute("data-tauri-drag-region"),
+        container
+          .querySelector(`.${className}`)
+          ?.getAttribute("data-tauri-drag-region"),
       ).toBe("deep");
     }
   });
@@ -55,8 +59,12 @@ describe("Header", () => {
   it("forwards toolbar actions and open state", () => {
     const { props } = renderHeader({ showDatePanel: true, showSettings: true });
 
-    expect(screen.getByTitle("切换日期").className).toContain("open");
-    expect(screen.getByLabelText("设置").className).toContain("active");
+    expect(screen.getByTitle("切换日期").className).toContain(
+      styles.dateBtnOpen,
+    );
+    expect(screen.getByLabelText("设置").className).toContain(
+      shared.iconBtnActive,
+    );
 
     fireEvent.click(screen.getByTitle("切换日期"));
     fireEvent.click(screen.getByLabelText("设置"));

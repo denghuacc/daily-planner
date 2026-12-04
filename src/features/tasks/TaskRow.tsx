@@ -1,7 +1,9 @@
 import type { DragEvent, ReactNode } from "react";
 import { IconBell, IconCheck } from "../../components/Icons";
 import { formatClockFromMs, isTaskOverdue } from "../../lib/datetime";
+import shared from "../../styles/shared.module.css";
 import type { Task } from "../../types";
+import styles from "./TaskRow.module.css";
 
 interface TaskRowProps {
   task: Task;
@@ -40,12 +42,12 @@ export function TaskRow({
   const snoozed =
     task.snoozedUntil !== null && task.snoozedUntil > now.getTime();
 
-  const classes = ["task-row"];
-  if (task.completed) classes.push("completed");
-  if (overdue) classes.push("overdue");
-  if (editing) classes.push("editing");
-  if (dragging) classes.push("dragging");
-  if (dropTarget) classes.push("drop-target");
+  const classes = [styles.taskRow];
+  if (task.completed) classes.push(styles.completed);
+  if (overdue) classes.push(styles.overdue);
+  if (editing) classes.push(styles.editing);
+  if (dragging) classes.push(styles.dragging);
+  if (dropTarget) classes.push(styles.dropTarget);
 
   return (
     <li
@@ -58,7 +60,11 @@ export function TaskRow({
     >
       <button
         type="button"
-        className={task.completed ? "check checked" : "check"}
+        className={
+          task.completed
+            ? `${shared.check} ${shared.checkChecked}`
+            : shared.check
+        }
         onClick={onToggle}
         aria-label={task.completed ? "标记为未完成" : "标记为完成"}
         aria-pressed={task.completed}
@@ -67,20 +73,27 @@ export function TaskRow({
         {task.completed && <IconCheck size={11} />}
       </button>
 
-      <span className="time" title={task.scheduledTime ?? "无计划时间"}>
+      <span className={styles.time} title={task.scheduledTime ?? "无计划时间"}>
         {task.scheduledTime ?? ""}
       </span>
 
-      <button type="button" className="title-btn" onClick={onOpen} title="编辑任务">
-        <span className="title">{task.title}</span>
+      <button
+        type="button"
+        className={styles.titleBtn}
+        onClick={onOpen}
+        title="编辑任务"
+      >
+        <span className={styles.title}>{task.title}</span>
         {snoozed && (
-          <span className="snooze-chip">延后 {formatClockFromMs(task.snoozedUntil!)}</span>
+          <span className={styles.snoozeChip}>
+            延后 {formatClockFromMs(task.snoozedUntil!)}
+          </span>
         )}
         {!snoozed && task.notified && !task.completed && (
-          <span className="reminder-dot" title="提醒已发送" />
+          <span className={styles.reminderDot} title="提醒已发送" />
         )}
         {!snoozed && !task.notified && task.reminderEnabled && (
-          <span className="reminder-mark" title="提醒已开启">
+          <span className={styles.reminderMark} title="提醒已开启">
             <IconBell size={11} />
           </span>
         )}

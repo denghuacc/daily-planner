@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Settings } from "../types";
 import { SettingsPanel } from "./SettingsPanel";
+import styles from "./SettingsPanel.module.css";
 
 const settings: Settings = {
   theme: "light",
@@ -26,8 +27,10 @@ describe("SettingsPanel", () => {
   it("marks the active theme and switches it", () => {
     const { props } = renderPanel();
 
-    expect(screen.getByText("浅色").className).toContain("active");
-    expect(screen.getByText("深色").className).not.toContain("active");
+    expect(screen.getByText("浅色").className).toContain(styles.segmentActive);
+    expect(screen.getByText("深色").className).not.toContain(
+      styles.segmentActive,
+    );
 
     fireEvent.click(screen.getByText("深色"));
     expect(props.onTheme).toHaveBeenCalledWith("dark");
