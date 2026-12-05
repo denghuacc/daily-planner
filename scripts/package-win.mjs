@@ -9,31 +9,13 @@ import {
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { cargoMissingMessage, ensureCargoOnPath } from "./cargo-path.mjs";
 
-// Tauri shells out to `cargo`. A terminal opened before Rust was installed
-// still has the old PATH, so add rustup's default bin directory for this build.
 const root = fileURLToPath(new URL("..", import.meta.url));
-const pathKey =
-  Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
-const separator = process.platform === "win32" ? ";" : ":";
-const entries = (process.env[pathKey] ?? "").split(separator).filter(Boolean);
-const cargoBin = join(
-  process.env.USERPROFILE ?? process.env.HOME ?? "",
-  ".cargo",
-  "bin",
-);
-const cargoName = process.platform === "win32" ? "cargo.exe" : "cargo";
-const cargoOnPath = entries.some((entry) => existsSync(join(entry, cargoName)));
 
-if (!cargoOnPath) {
-  if (existsSync(join(cargoBin, cargoName))) {
-    entries.unshift(cargoBin);
-  } else {
-    console.error(
-      "cargo not found. Install Rust from https://rustup.rs or add its bin directory to PATH.",
-    );
-    process.exit(1);
-  }
+if (!ensureCargoOnPath()) {
+  console.error(cargoMissingMessage);
+  process.exit(1);
 }
 
 // tauri-build compiles icons into a Windows resource file but does not emit
@@ -50,7 +32,6 @@ const result = spawnSync(
   ["x", "tauri", "build", "--bundles", "nsis"],
   {
     cwd: root,
-    env: { ...process.env, [pathKey]: entries.join(separator) },
     stdio: "inherit",
   },
 );

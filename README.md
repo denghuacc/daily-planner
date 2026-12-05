@@ -81,6 +81,8 @@ bun install
 bun run tauri dev        # 开发模式，窗口会自动显示
 ```
 
+`bun run tauri` 通过 `scripts/tauri.mjs` 调用 Tauri CLI，会自动把 `~/.cargo/bin` 补进 PATH；因此即使终端是在安装 Rust 之前打开的，也能直接运行 dev 或 build。
+
 ```bash
 bun run package:win      # 生成 Windows 安装包（NSIS，x64）
 ```
