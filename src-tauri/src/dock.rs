@@ -118,15 +118,15 @@ pub fn compact_width(requested: f64, panel_width: f64) -> f64 {
     requested.clamp(COMPACT_MIN_WIDTH, panel_width.max(COMPACT_MIN_WIDTH))
 }
 
-/// X after `new_width` replaces `old_width`. The screen edge the window is
-/// closer to stays fixed: a right-aligned bar grows and shrinks toward the
-/// right edge instead of drifting away from it. The result is kept on the
-/// monitor when the window fits there.
+/// X after `new_width` replaces `old_width`. The side of the window nearer
+/// its screen edge stays fixed, so a right-aligned bar keeps its right margin
+/// while it grows or shrinks instead of snapping to the screen edge. The
+/// result is kept on the monitor when the window fits there.
 pub fn anchored_x(monitor: PixelRect, x: i32, old_width: i32, new_width: i32) -> i32 {
     let left_gap = x - monitor.left();
     let right_gap = monitor.right() - (x + old_width);
     let anchored = if right_gap < left_gap {
-        monitor.right() - new_width
+        x + old_width - new_width
     } else {
         x
     };
@@ -335,9 +335,12 @@ mod tests {
     }
 
     #[test]
-    fn anchored_x_keeps_the_nearer_screen_edge() {
-        // Right side: resizing from 200 to 320 leaves the right edge at 1920.
-        assert_eq!(anchored_x(monitor(), 1696, 200, 320), 1600);
+    fn anchored_x_keeps_the_nearer_window_edge() {
+        // Right side: shrinking from 320 to 200 keeps the right edge at 1896,
+        // including the panel's 24px margin from the screen.
+        assert_eq!(anchored_x(monitor(), 1576, 320, 200), 1696);
+        // Growing back restores the panel's left edge.
+        assert_eq!(anchored_x(monitor(), 1696, 200, 320), 1576);
         // Left side: the left edge stays put.
         assert_eq!(anchored_x(monitor(), 24, 200, 320), 24);
         // Centered windows tie and keep the left edge.
@@ -345,9 +348,19 @@ mod tests {
     }
 
     #[test]
+    fn anchored_x_keeps_the_default_right_margin_when_fitting() {
+        // A panel placed 24px from the right becomes a 176px bar at 24px
+        // from the right, not flush with the screen edge.
+        assert_eq!(anchored_x(monitor(), 1576, 320, 176), 1720);
+        assert_eq!(1720 + 176, monitor().right() - 24);
+    }
+
+    #[test]
     fn anchored_x_clamps_a_growing_window_onto_the_monitor() {
         // Keeping the left edge would put 20px of the window offscreen.
         assert_eq!(anchored_x(monitor(), 24, 1800, 1900), 20);
+        // A right edge already past the screen is pulled back onscreen.
+        assert_eq!(anchored_x(monitor(), 1000, 1000, 300), 1620);
     }
 
     #[test]

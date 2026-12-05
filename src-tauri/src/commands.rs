@@ -373,6 +373,10 @@ pub fn set_window_compact(
     let current_height = size.height as f64 / scale;
 
     if compact {
+        // Flush the panel geometry first. The 400ms save may still be pending,
+        // and compact mode no longer persists geometry, so without this a
+        // width the user just changed would be lost on the next launch.
+        crate::persist_geometry_now(&app);
         {
             let mut restore = state.restore_height.lock().map_err(lock_err)?;
             *restore = Some(current_height);

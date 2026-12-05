@@ -12,13 +12,20 @@ pub struct ExpectedHeight {
 }
 
 /// A position the compact width fit applied itself. Docking is skipped for
-/// this exact move: shrinking the bar around its near screen edge must not
-/// count as the user dragging it against that edge.
+/// this move: shrinking the bar around its near screen edge must not count as
+/// the user dragging it against that edge. Coordinates are compared with a
+/// small tolerance because the delivered move can differ by a pixel after
+/// DPI or monitor adjustments.
 pub struct ExpectedMove {
     pub x: i32,
     pub y: i32,
     pub at: Instant,
 }
+
+/// How long a width-fit move stays eligible for suppression, and how far the
+/// delivered coordinates may drift from the requested target.
+const EXPECTED_MOVE_TTL: Duration = Duration::from_millis(2000);
+const EXPECTED_MOVE_TOLERANCE: i32 = 2;
 
 pub struct AppState {
     /// The single owner of the SQLite connection. All reads and writes go
@@ -36,8 +43,9 @@ pub struct AppState {
     /// Panel width to restore when leaving compact mode. The compact bar fits
     /// its task text, so expanding must put the user's width back.
     pub restore_width: Mutex<Option<f64>>,
-    /// The position of the last width-fit move, if one is still in flight.
-    pub expected_move: Mutex<Option<ExpectedMove>>,
+    /// Width-fit moves that may still be in flight. A short list keeps two
+    /// rapid fits from overwriting each other before their events arrive.
+    pub expected_moves: Mutex<Vec<ExpectedMove>>,
     /// The edge the compact bar is currently docked to, if any. Session only.
     pub dock: Mutex<Option<DockedBar>>,
     /// Set when the pointer goes down on the ball. Only an armed pull may
@@ -109,8 +117,9 @@ impl AppState {
     }
 
     pub fn record_expected_move(&self, x: i32, y: i32) {
-        if let Ok(mut expected) = self.expected_move.lock() {
-            *expected = Some(ExpectedMove {
+        if let Ok(mut moves) = self.expected_moves.lock() {
+            moves.retain(|move_| move_.at.elapsed() < EXPECTED_MOVE_TTL);
+            moves.push(ExpectedMove {
                 x,
                 y,
                 at: Instant::now(),
@@ -118,18 +127,23 @@ impl AppState {
         }
     }
 
-    /// True when this move is the one the width fit just applied. A stale
-    /// record is ignored, so a later user drag to the same point still docks.
+    /// True when this move is one the width fit just applied. A stale record
+    /// is ignored, so a later user drag to the same point still docks.
     pub fn take_expected_move(&self, x: i32, y: i32) -> bool {
-        let Ok(mut expected) = self.expected_move.lock() else {
+        let Ok(mut moves) = self.expected_moves.lock() else {
             return false;
         };
-        let matches = expected.as_ref().is_some_and(|move_| {
-            move_.at.elapsed() < Duration::from_millis(2000) && move_.x == x && move_.y == y
+        moves.retain(|move_| move_.at.elapsed() < EXPECTED_MOVE_TTL);
+        let index = moves.iter().position(|move_| {
+            (move_.x - x).abs() <= EXPECTED_MOVE_TOLERANCE
+                && (move_.y - y).abs() <= EXPECTED_MOVE_TOLERANCE
         });
-        if matches {
-            *expected = None;
+        match index {
+            Some(index) => {
+                moves.remove(index);
+                true
+            }
+            None => false,
         }
-        matches
     }
 }

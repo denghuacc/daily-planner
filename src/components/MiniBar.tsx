@@ -198,10 +198,9 @@ export function MiniBar({ todayKey, now, onExpand }: MiniBarProps) {
                   : undefined
               }
             >
-              <TaskLine
-                task={measureTask}
-                overdue={isTaskOverdue(measureTask, todayKey, now)}
-              />
+              {/* Measure the overdue (bold time) variant so the fit still
+                  holds when a scheduled time passes while the bar is open. */}
+              <TaskLine task={measureTask} overdue />
             </MeasureBar>
           ))
         )}

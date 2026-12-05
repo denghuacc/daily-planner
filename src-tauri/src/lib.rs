@@ -67,7 +67,7 @@ pub fn run() {
                 compact: AtomicBool::new(false),
                 restore_height: Mutex::new(None),
                 restore_width: Mutex::new(None),
-                expected_move: Mutex::new(None),
+                expected_moves: Mutex::new(Vec::new()),
                 dock: Mutex::new(None),
                 dock_armed: AtomicBool::new(false),
                 undock_pending: AtomicBool::new(false),
@@ -728,10 +728,14 @@ fn schedule_geometry_save(app: &AppHandle) {
 
 /// Reads the live window and stores its geometry. Height is only stored while
 /// auto height is off; otherwise the next fit would overwrite the user's height.
+///
+/// Compact and docked windows are session-only: a fitted bar's position and
+/// width must never describe the full panel on the next launch. Compact mode
+/// flushes the panel geometry before it starts, so the saved values stay
+/// consistent while the bar is alive.
 pub(crate) fn persist_geometry_now(app: &AppHandle) {
     let state = app.state::<AppState>();
-    // A docked window is 48px wide and half off screen; never persist that.
-    if state.is_docked() {
+    if state.is_compact() || state.is_docked() {
         return;
     }
     let Some(window) = app.get_webview_window("main") else {
@@ -744,16 +748,11 @@ pub(crate) fn persist_geometry_now(app: &AppHandle) {
     let width = size.width as f64 / scale;
     let height = size.height as f64 / scale;
     let auto_height = state.is_auto_height();
-    let compact = state.is_compact();
     if let Ok(conn) = state.conn.lock() {
         let _ = db::set_setting(&conn, "win_x", &position.x.to_string());
         let _ = db::set_setting(&conn, "win_y", &position.y.to_string());
-        // The compact bar fits its task text; that width must not become the
-        // full panel's width on the next launch.
-        if !compact {
-            let _ = db::set_setting(&conn, "win_w", &format!("{width:.1}"));
-        }
-        if !auto_height && !compact {
+        let _ = db::set_setting(&conn, "win_w", &format!("{width:.1}"));
+        if !auto_height {
             let _ = db::set_setting(&conn, "win_h", &format!("{height:.1}"));
         }
     };
