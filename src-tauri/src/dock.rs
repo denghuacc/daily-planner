@@ -82,7 +82,11 @@ pub const DOCK_CLEARANCE: f64 = 24.0;
 pub const CLICK_CLEARANCE: f64 = 10.0;
 /// One task row, plus the app padding and panel border.
 pub const COMPACT_HEIGHT: f64 = 46.0;
-/// The narrowest the full panel may be, also the compact bar's min width.
+/// The narrowest the compact bar may be once it fits its task text. The value
+/// covers the empty-day message plus the drag grip and expand icon.
+pub const COMPACT_MIN_WIDTH: f64 = 176.0;
+/// The narrowest the full panel may be. The compact bar may go below this
+/// while it fits a short task.
 pub const MIN_WIDTH: f64 = 280.0;
 
 /// Picks the screen edge the window's left or right side is sitting on. A gap
@@ -104,6 +108,30 @@ pub fn edge_for_bar(monitor: PixelRect, window: PixelRect, margin: i32) -> Optio
         (false, true) => Some(DockEdge::Right),
         (false, false) => None,
     }
+}
+
+/// Clamps a content-fit width to the compact bar's allowed range. The upper
+/// bound is the panel width captured when compact mode started, so a long
+/// title keeps ellipsizing at the width the user already chose instead of
+/// growing the window past the panel.
+pub fn compact_width(requested: f64, panel_width: f64) -> f64 {
+    requested.clamp(COMPACT_MIN_WIDTH, panel_width.max(COMPACT_MIN_WIDTH))
+}
+
+/// X after `new_width` replaces `old_width`. The screen edge the window is
+/// closer to stays fixed: a right-aligned bar grows and shrinks toward the
+/// right edge instead of drifting away from it. The result is kept on the
+/// monitor when the window fits there.
+pub fn anchored_x(monitor: PixelRect, x: i32, old_width: i32, new_width: i32) -> i32 {
+    let left_gap = x - monitor.left();
+    let right_gap = monitor.right() - (x + old_width);
+    let anchored = if right_gap < left_gap {
+        monitor.right() - new_width
+    } else {
+        x
+    };
+    let max_x = (monitor.right() - new_width).max(monitor.left());
+    anchored.clamp(monitor.left(), max_x)
 }
 
 /// Which sides of a monitor are the outer boundary of the desktop. A side
@@ -295,6 +323,31 @@ mod tests {
             edge_for_bar(monitor(), PixelRect::new(800, 400, 320, 46), 8),
             None
         );
+    }
+
+    #[test]
+    fn compact_width_clamps_to_the_minimum_and_the_panel_width() {
+        assert_eq!(compact_width(120.0, 320.0), COMPACT_MIN_WIDTH);
+        assert_eq!(compact_width(240.0, 320.0), 240.0);
+        assert_eq!(compact_width(400.0, 320.0), 320.0);
+        // A panel narrower than the compact minimum cannot invert the range.
+        assert_eq!(compact_width(120.0, 100.0), COMPACT_MIN_WIDTH);
+    }
+
+    #[test]
+    fn anchored_x_keeps_the_nearer_screen_edge() {
+        // Right side: resizing from 200 to 320 leaves the right edge at 1920.
+        assert_eq!(anchored_x(monitor(), 1696, 200, 320), 1600);
+        // Left side: the left edge stays put.
+        assert_eq!(anchored_x(monitor(), 24, 200, 320), 24);
+        // Centered windows tie and keep the left edge.
+        assert_eq!(anchored_x(monitor(), 860, 200, 320), 860);
+    }
+
+    #[test]
+    fn anchored_x_clamps_a_growing_window_onto_the_monitor() {
+        // Keeping the left edge would put 20px of the window offscreen.
+        assert_eq!(anchored_x(monitor(), 24, 1800, 1900), 20);
     }
 
     #[test]

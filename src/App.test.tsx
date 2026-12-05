@@ -27,6 +27,7 @@ const api = {
   setAutoHeight: vi.spyOn(settingsApi, "setAutoHeight"),
   setAutostart: vi.spyOn(settingsApi, "setAutostart"),
   setHeight: vi.spyOn(windowApi, "setHeight"),
+  setWidth: vi.spyOn(windowApi, "setWidth"),
   setCompact: vi.spyOn(windowApi, "setCompact"),
   getWindowState: vi.spyOn(windowApi, "getWindowState"),
   hideToTray: vi.spyOn(windowApi, "hideToTray"),
@@ -101,6 +102,7 @@ beforeEach(() => {
   api.setAutoHeight.mockReset().mockResolvedValue(settings);
   api.setAutostart.mockReset().mockResolvedValue(settings);
   api.setHeight.mockReset().mockResolvedValue(undefined);
+  api.setWidth.mockReset().mockResolvedValue(undefined);
   api.setCompact.mockReset().mockResolvedValue(undefined);
   api.getWindowState
     .mockReset()
@@ -253,7 +255,8 @@ describe("App", () => {
 
     await act(async () => {});
     expect(screen.getByLabelText("展开面板")).not.toBeNull();
-    expect(screen.getByText("写周报")).not.toBeNull();
+    // The hidden measuring row repeats the visible task's text.
+    expect(screen.getAllByText("写周报")).not.toHaveLength(0);
 
     fireEvent.click(screen.getByLabelText("展开面板"));
     expect(api.setCompact).toHaveBeenCalledWith(false);

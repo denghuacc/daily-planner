@@ -2,12 +2,21 @@ use crate::dock::{DockEdge, DockedBar};
 use rusqlite::Connection;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// A height that the window itself requested, used to tell a user resize apart
 /// from an auto-height fit.
 pub struct ExpectedHeight {
     pub logical: f64,
+    pub at: Instant,
+}
+
+/// A position the compact width fit applied itself. Docking is skipped for
+/// this exact move: shrinking the bar around its near screen edge must not
+/// count as the user dragging it against that edge.
+pub struct ExpectedMove {
+    pub x: i32,
+    pub y: i32,
     pub at: Instant,
 }
 
@@ -24,6 +33,11 @@ pub struct AppState {
     pub compact: AtomicBool,
     /// Window height to restore when leaving compact mode.
     pub restore_height: Mutex<Option<f64>>,
+    /// Panel width to restore when leaving compact mode. The compact bar fits
+    /// its task text, so expanding must put the user's width back.
+    pub restore_width: Mutex<Option<f64>>,
+    /// The position of the last width-fit move, if one is still in flight.
+    pub expected_move: Mutex<Option<ExpectedMove>>,
     /// The edge the compact bar is currently docked to, if any. Session only.
     pub dock: Mutex<Option<DockedBar>>,
     /// Set when the pointer goes down on the ball. Only an armed pull may
@@ -92,5 +106,30 @@ impl AppState {
 
     pub fn set_dock_armed(&self, value: bool) {
         self.dock_armed.store(value, Ordering::SeqCst);
+    }
+
+    pub fn record_expected_move(&self, x: i32, y: i32) {
+        if let Ok(mut expected) = self.expected_move.lock() {
+            *expected = Some(ExpectedMove {
+                x,
+                y,
+                at: Instant::now(),
+            });
+        }
+    }
+
+    /// True when this move is the one the width fit just applied. A stale
+    /// record is ignored, so a later user drag to the same point still docks.
+    pub fn take_expected_move(&self, x: i32, y: i32) -> bool {
+        let Ok(mut expected) = self.expected_move.lock() else {
+            return false;
+        };
+        let matches = expected.as_ref().is_some_and(|move_| {
+            move_.at.elapsed() < Duration::from_millis(2000) && move_.x == x && move_.y == y
+        });
+        if matches {
+            *expected = None;
+        }
+        matches
     }
 }

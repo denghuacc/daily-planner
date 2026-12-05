@@ -114,6 +114,35 @@
   color: var(--text);
 }
 
+/* Hidden rows used to measure the width of each task. They sit offscreen with
+   visibility hidden, which keeps normal layout: display:none would report 0. */
+.measure {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Let every part take its natural width instead of the flexed, ellipsized
+   layout the visible bar uses. */
+.measureBar {
+  width: max-content;
+  height: auto;
+}
+
+.measureBar .miniStage,
+.measureBar .miniBody,
+.measureBar .miniTask,
+.measureBar .miniTitle {
+  flex: none;
+  width: auto;
+}
+
+.measureBar .miniTask {
+  animation: none;
+}
+
 @keyframes miniTaskIn {
   from {
     opacity: 0;

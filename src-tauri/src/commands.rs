@@ -1,5 +1,5 @@
 use crate::db;
-use crate::dock::{COMPACT_HEIGHT, DOCK_CLEARANCE, MIN_WIDTH};
+use crate::dock::{COMPACT_HEIGHT, COMPACT_MIN_WIDTH, DOCK_CLEARANCE, MIN_WIDTH};
 use crate::model::{NewTask, Settings, Task};
 use crate::reminders::now_ms;
 use crate::state::{AppState, ExpectedHeight};
@@ -281,6 +281,68 @@ pub fn set_window_height(
         .map_err(|err| err.to_string())
 }
 
+/// Fits the compact bar to its measured content width. The frontend measures
+/// the widest task; this clamps to the compact range so a long title cannot
+/// outgrow the panel width captured when compact mode started.
+#[tauri::command]
+pub fn set_window_width(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    width: f64,
+) -> Result<(), String> {
+    if !width.is_finite() {
+        return Err("窗口宽度无效".to_string());
+    }
+    // A queued fit can arrive after the user expanded or docked. Both own the
+    // window size then; resizing here would break the panel or the ball.
+    if !state.is_compact() || state.is_docked() {
+        return Ok(());
+    }
+    let Some(window) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    let scale = window.scale_factor().map_err(|err| err.to_string())?;
+    let size = window.inner_size().map_err(|err| err.to_string())?;
+    let panel_width = state
+        .restore_width
+        .lock()
+        .map_err(lock_err)?
+        .unwrap_or(size.width as f64 / scale);
+    let width = crate::dock::compact_width(width, panel_width);
+    let width_px = crate::physical(width, scale);
+    if width_px == size.width as i32 {
+        return Ok(());
+    }
+
+    // Shrink or grow around the screen edge the bar is closer to, so a
+    // right-aligned bar does not appear to drift away from the edge.
+    let anchor = match (window.outer_position(), window.current_monitor()) {
+        (Ok(position), Ok(Some(monitor))) => {
+            let x = crate::dock::anchored_x(
+                crate::monitor_rect(&monitor),
+                position.x,
+                size.width as i32,
+                width_px,
+            );
+            (x != position.x).then_some((x, position.y))
+        }
+        _ => None,
+    };
+
+    window
+        .set_size(tauri::LogicalSize::new(width, COMPACT_HEIGHT))
+        .map_err(|err| err.to_string())?;
+    if let Some((x, y)) = anchor {
+        // Mark the move before applying it: the event may be dispatched
+        // before this command returns.
+        state.record_expected_move(x, y);
+        window
+            .set_position(tauri::PhysicalPosition::new(x, y))
+            .map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
 /// Shrinks the window to a single ticker row, or restores the previous height.
 /// Both resizes are programmatic, so they are recorded as expected heights to
 /// keep `handle_resize` from treating them as a manual resize.
@@ -315,10 +377,19 @@ pub fn set_window_compact(
             let mut restore = state.restore_height.lock().map_err(lock_err)?;
             *restore = Some(current_height);
         }
+        {
+            let mut restore = state.restore_width.lock().map_err(lock_err)?;
+            *restore = Some(width);
+        }
         state.set_compact(true);
         record_expected_height(&state, COMPACT_HEIGHT)?;
+        // Lower the minimum first: the bar fits its task text and may be
+        // narrower than the full panel's minimum.
         window
-            .set_min_size(Some(tauri::LogicalSize::new(MIN_WIDTH, COMPACT_HEIGHT)))
+            .set_min_size(Some(tauri::LogicalSize::new(
+                COMPACT_MIN_WIDTH,
+                COMPACT_HEIGHT,
+            )))
             .map_err(|err| err.to_string())?;
         window.set_resizable(false).map_err(|err| err.to_string())?;
         window
@@ -332,9 +403,31 @@ pub fn set_window_compact(
                 .unwrap_or(current_height)
                 .max(NORMAL_MIN_HEIGHT)
         };
+        let width = {
+            let mut restore = state.restore_width.lock().map_err(lock_err)?;
+            restore.take().unwrap_or(width).max(MIN_WIDTH)
+        };
         state.set_compact(false);
         record_expected_height(&state, height)?;
         window.set_resizable(true).map_err(|err| err.to_string())?;
+        // The compact bar may have been narrower and pinned to the right
+        // screen edge. Move before growing so restoring the panel width does
+        // not push it past that edge.
+        if let (Ok(position), Ok(Some(monitor))) =
+            (window.outer_position(), window.current_monitor())
+        {
+            let x = crate::dock::anchored_x(
+                crate::monitor_rect(&monitor),
+                position.x,
+                size.width as i32,
+                crate::physical(width, scale),
+            );
+            if x != position.x {
+                window
+                    .set_position(tauri::PhysicalPosition::new(x, position.y))
+                    .map_err(|err| err.to_string())?;
+            }
+        }
         // Grow first: raising the minimum while the window is still 46px tall
         // would clamp it to 180px and emit an unexpected resize.
         window

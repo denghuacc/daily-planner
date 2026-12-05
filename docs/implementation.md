@@ -67,7 +67,8 @@ docs/                     本组文档
 | `set_auto_height` | `enabled` | `Settings` | 写数据库并发送 `settings-changed` |
 | `set_autostart` | `enabled` | `Settings` | 调用开机启动插件写入或删除启动项 |
 | `set_window_height` | `height` | `()` | 高度限制在 160 到 1000，宽度不变，记录预期高度 |
-| `set_window_compact` | `compact` | `()` | 进入或退出 46px 高的迷你任务条，保存和恢复进入前的高度；退出时先解除停靠 |
+| `set_window_width` | `width` | `()` | 紧凑模式下把宽度限制在 176 和进入前的面板宽度之间，保持靠近的屏幕边不动；非紧凑或停靠时忽略 |
+| `set_window_compact` | `compact` | `()` | 进入或退出 46px 高的迷你任务条，保存和恢复进入前的宽度与高度；退出时先解除停靠 |
 | `get_window_state` | 无 | `{ compact, dockEdge }` | 返回紧凑与停靠状态，供页面重载后恢复视图 |
 | `begin_ball_pull` | 无 | `()` | 边缘球按下时启动点击/拉出判定 |
 | `restore_docked_bar` | 无 | `()` | 键盘激活边缘球时恢复迷你任务条 |
@@ -125,7 +126,7 @@ CREATE TABLE settings (
 | `theme` | `light` | `set_theme` | `data-theme`，切换 CSS 变量 |
 | `opacity` | `0.92` | `set_opacity` | `--window-alpha`，面板背景透明度 |
 | `auto_height` | `1` | `set_auto_height`、手动调整窗口高度 | 是否让窗口跟随内容高度 |
-| `win_w` | `320` | 几何保存 | 完整面板宽度 |
+| `win_w` | `320` | 几何保存 | 完整面板宽度；紧凑模式下不写入 |
 | `win_h` | `420` | 几何保存 | 高度自适应关闭时保存的窗口高度 |
 | `win_x`、`win_y` | 空 | 几何保存 | 窗口左上角物理像素坐标 |
 
@@ -136,23 +137,23 @@ CREATE TABLE settings (
 | 文件 | 职责 | 关键项 |
 | --- | --- | --- |
 | `lib.rs` | 应用入口、窗口事件、托盘、几何、停靠 | `run`、`setup_tray`、`handle_resize`、`handle_moved`、`dock_window`、`undock_window`、`persist_geometry_now` |
-| `commands.rs` | 命令边界与校验 | 17 个 `#[tauri::command]`、`validate_date`、`validate_time`、`validate_title` |
+| `commands.rs` | 命令边界与校验 | 20 个 `#[tauri::command]`、`validate_date`、`validate_time`、`validate_title` |
 | `db.rs` | 数据访问 | `open`、`migrate`、任务增删改查、`list_reminder_candidates`、`mark_reminders_handled` |
 | `model.rs` | 跨边界结构 | `Task`、`NewTask`、`Settings`，跨边界字段使用 `camelCase` |
 | `state.rs` | 共享状态 | `AppState` 与紧凑、停靠、几何标志的读写方法 |
 | `reminders.rs` | 提醒调度 | `spawn`、`select_due`、`plan_notifications`、`due_at_ms` |
-| `dock.rs` | 纯几何 | `edge_for_bar`、`ball_position`、`pulled_out`、`click_restore_position` |
+| `dock.rs` | 纯几何 | `edge_for_bar`、`ball_position`、`pulled_out`、`click_restore_position`、`compact_width`、`anchored_x` |
 
 `AppState` 持有唯一数据库连接。窗口相关字段分成三类：
 
-- 几何：`auto_height`、`expected_height`、`geometry_save_scheduled`。
-- 紧凑模式：`compact`、`restore_height`。
+- 几何：`auto_height`、`expected_height`、`geometry_save_scheduled`、`expected_move`。
+- 紧凑模式：`compact`、`restore_height`、`restore_width`。
 - 停靠：`dock`、`dock_armed`、`undock_pending`、`dock_finalize_pending`、`ball_click_pending`、`ball_origin_y`、`ball_origin_cursor`。
 
 窗口事件处理规则：
 
 - `CloseRequested` 在非退出状态下阻止关闭并隐藏窗口。
-- `Moved` 保存几何，并在紧凑模式下执行停靠判定。
+- `Moved` 保存几何，并在紧凑模式下执行停靠判定。宽度自适应自己移动窗口时记录的 `expected_move` 会跳过这一次停靠判定。
 - `Resized` 在紧凑模式下忽略。高度自适应开启时，不符合预期的手动调整视为用户拖动，关闭自适应并通知前端。
 
 ## 前端模块
@@ -163,7 +164,7 @@ CREATE TABLE settings (
 | `components/Header.tsx` | 日期标题、时钟、完成进度、设置与最小化按钮 |
 | `components/DateNavigator.tsx` | 前一天、后一天、日期输入、回到今天 |
 | `components/SettingsPanel.tsx` | 主题、透明度、高度自适应、开机启动、退出 |
-| `components/MiniBar.tsx` | 一行任务轮播，4 秒切换，悬停暂停 |
+| `components/MiniBar.tsx` | 一行任务轮播，4 秒切换，悬停暂停；测量最宽任务并把窗口收窄 |
 | `components/EdgeBall.tsx` | 贴边半圆球，点击恢复迷你任务条 |
 | `components/PanelMenu.tsx` | 右键面板菜单，当前只有 **隐藏到系统托盘**按钮 |
 | `features/tasks/AddTaskInput.tsx` | 自然语言输入、提醒开关、Enter 提交 |
@@ -190,7 +191,7 @@ CREATE TABLE settings (
 
 窗口配置在 `src-tauri/tauri.conf.json`：
 
-- 大小 320 × 420 逻辑像素，最小 280 × 180。
+- 大小 320 × 420 逻辑像素，最小 280 × 180。进入紧凑模式后运行时最小宽度改为 176，展开时恢复 280。
 - `decorations: false`、`transparent: true`、`shadow: false`、`alwaysOnTop: true`、`skipTaskbar: true`。
 - `dragDropEnabled: false`，关闭系统拖放拦截。任务排序使用 HTML5 拖拽事件。
 - 初始 `visible: false`，Rust 恢复几何后再显示。
@@ -220,7 +221,7 @@ CREATE TABLE settings (
 | Rust 格式 | `cd src-tauri && cargo fmt --check` |
 | Rust 静态检查 | `cd src-tauri && cargo clippy` |
 
-前端测试 18 个文件、142 个用例，覆盖率门槛为语句、分支、函数、行各 95%。2026-12-04 核对时覆盖率为 99.73% 行、99.14% 分支、100% 函数。Rust 测试 30 个，覆盖迁移、排序、提醒状态、补发策略和停靠几何。
+前端测试 19 个文件、157 个用例，覆盖率门槛为语句、分支、函数、行各 95%。2026-12-05 核对时覆盖率为 99.52% 行、98.8% 分支、100% 函数。Rust 测试 37 个，覆盖迁移、排序、提醒状态、补发策略和停靠与宽度几何。
 
 Vitest 配置在 `vite.config.ts`，使用 jsdom，测试文件与源码同目录。覆盖率排除 `main.tsx`、`types.ts`、`test-setup.ts` 和类型声明。
 

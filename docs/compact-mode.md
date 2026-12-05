@@ -7,7 +7,7 @@
 | 状态 | 前端 | Rust | 窗口 |
 | --- | --- | --- | --- |
 | 完整面板 | `minimized = false` | `compact = false`，`dock = None` | 用户保存的宽高，可调整 |
-| 迷你任务条 | `minimized = true`，`dockEdge = null` | `compact = true`，`dock = None` | 宽度不变，高 46，不可调整 |
+| 迷你任务条 | `minimized = true`，`dockEdge = null` | `compact = true`，`dock = None` | 宽度按任务文本自适应（不超过原面板宽度），高 46，不可调整 |
 | 边缘球 | `minimized = true`，`dockEdge` 有值 | `compact = true`，`dock = Some(...)` | 48 × 48，一半在屏幕外 |
 
 状态只存在于当前会话。退出应用后重新启动会回到完整面板，不会以 48 × 48 的窗口出现。
@@ -18,17 +18,33 @@
 
 1. 用户点击标题栏的 **最小化面板**按钮。
 2. `App` 关闭日期面板和设置面板，设置 `minimized = true`，调用 `set_window_compact(true)`。
-3. Rust 记录当前高度，把 `compact` 置真，设置最小尺寸 280 × 46，禁止调整窗口大小，再把高度改为 46。
-4. 前端改为渲染 `MiniBar`。
+3. Rust 记录当前高度和宽度，把 `compact` 置真，设置最小尺寸 176 × 46，禁止调整窗口大小，再把高度改为 46。
+4. 前端改为渲染 `MiniBar`，测量当天每条任务的自然宽度，取最大值后调用 `set_window_width`，把窗口收窄到刚好容纳最宽的一条任务。
+5. Rust 把宽度限制在 176 和进入前的面板宽度之间。
 
 ### 展开迷你任务条
 
 1. 用户点击迷你任务条，或点击边缘球恢复迷你任务条后再点击。
 2. `App` 设置 `minimized = false`，调用 `set_window_compact(false)`。
-3. Rust 先解除停靠（如果窗口还是边缘球），恢复迷你任务条的宽度，再恢复进入前的高度，至少 180。
-4. 前端渲染完整面板。
+3. Rust 先解除停靠（如果窗口还是边缘球），恢复迷你任务条的宽度，再恢复进入前的宽度和高度，宽度至少 280、高度至少 180。
+4. 恢复宽度前，Rust 先把窗口位置移到离它更近的屏幕边一侧，避免右对齐的窄条展开后越过屏幕右边。
+5. 前端渲染完整面板。
 
-Rust 在退出紧凑模式时先放大窗口，再提高最小高度。顺序反过来会被最小高度限制，产生一次多余的窗口调整事件。即使前端的 `minimized` 已为 false，只要 Rust 仍记录着停靠状态，`set_window_compact(false)` 也会清掉它，避免 48px 的窗口一直贴在屏幕边缘。
+Rust 在退出紧凑模式时先移动位置、放大窗口，再提高最小宽度和最小高度。顺序反过来会被最小尺寸限制，产生一次多余的窗口调整事件。即使前端的 `minimized` 已为 false，只要 Rust 仍记录着停靠状态，`set_window_compact(false)` 也会清掉它，避免 48px 的窗口一直贴在屏幕边缘。
+
+## 宽度自适应
+
+迷你任务条不再沿用完整面板的宽度，而是收窄到能放下当天最宽的一条任务。
+
+前端 `MiniBar` 在可见任务条之外渲染一份隐藏的测量行。测量行使用和可见条相同的结构、类名和字体，但覆盖宽度规则：`width: max-content`，标题不再 `flex: 1`，所以 `getBoundingClientRect()` 得到的是自然宽度。每条任务各测一行，取最大值，再加上 14 逻辑像素的窗口外框（左右各 6px 的 app 内边距和 1px 的面板边框），调用 `set_window_width`。
+
+测量在任务列表、载入状态或错误变化时重跑，但不随 4 秒轮播重跑：取最大值而不是当前任务，窗口宽度在轮播过程中保持不变。载入中不测量，避免先收缩到“载入中…”；错误文案会参与测量。任务很多时也只增加隐藏行，不改变可见条的结构。
+
+`set_window_width` 只在紧凑且未停靠时生效。它把前端测得的宽度限制在 `COMPACT_MIN_WIDTH` 和进入紧凑前捕获的面板宽度之间：短任务得到更窄的窗口，长标题则在原面板宽度处继续省略，不会把窗口撑出屏幕。宽度变化时保持离窗口更近的屏幕边不动；如果新宽度放不下，再夹回显示器范围。
+
+宽度变化可能移动窗口。`handle_moved` 用 `expected_move` 识别这次程序化移动，只跳过停靠判定，不会把收窄当成用户把任务条推到屏幕边缘。下一次真实拖动仍然照常停靠。
+
+进入紧凑时 `set_window_compact` 保存面板宽度，展开时取回；紧凑状态下 `persist_geometry_now` 不写 `win_w`，所以缩窄后的宽度不会覆盖下次启动的完整面板宽度。
 
 ## 贴边停靠
 
@@ -100,13 +116,16 @@ Tauri 的拖拽脚本跟的是逻辑主键，而 `GetAsyncKeyState` 查询物理
 | --- | --- | --- |
 | `BALL_WINDOW` | 48 | 边缘球窗口边长 |
 | `COMPACT_HEIGHT` | 46 | 迷你任务条窗口高度 |
-| `MIN_WIDTH` | 280 | 完整面板与迷你任务条的最小宽度 |
+| `COMPACT_MIN_WIDTH` | 176 | 宽度自适应后迷你任务条的宽度下限 |
+| `MIN_WIDTH` | 280 | 完整面板的最小宽度，展开时恢复 |
 | `DOCK_MARGIN` | 8 | 判定贴边的最大间距 |
 | `UNDOCK_MARGIN` | 8 | 拉出需要多走的距离 |
 | `DOCK_CLEARANCE` | 24 | 拖动解除停靠后与屏幕边缘的间距 |
 | `CLICK_CLEARANCE` | 10 | 点击恢复迷你任务条与停靠边的间距 |
 
 边缘球直径 34 是 CSS 值，定义在 `src/components/EdgeBall.module.css`。它等于 46 的窗口高度减去上下各 6px 的应用内边距（内边距定义在 `src/App.module.css`）。
+
+前端测量出的内容宽度加上 14 才等于窗口宽度。14 = 左右各 6px 的 app 内边距 + 左右各 1px 的面板边框，常量 `WINDOW_CHROME` 在 `src/components/MiniBar.tsx`，样式在 `src/App.module.css`，两者需要人工保持一致。
 
 实际窗口坐标是物理像素。Rust 先用 `scale_factor` 把逻辑常量换算成物理值，再和显示器、窗口矩形比较。
 
@@ -118,6 +137,7 @@ Tauri 的拖拽脚本跟的是逻辑主键，而 `GetAsyncKeyState` 查询物理
 - 多个任务时每 4 秒换一条，悬停暂停，移开继续。
 - 只显示当前任务的时间、标题、完成状态和序号。
 - 点击迷你任务条调用展开。拖动图标负责移动窗口。
+- 额外渲染一组 `aria-hidden` 的隐藏测量行，用 `getBoundingClientRect()` 取每条任务的自然宽度，取最大值后调用 `set_window_width`。测量行不参与可见布局，也不响应指针。
 
 ### EdgeBall
 
@@ -134,13 +154,14 @@ Tauri 的拖拽脚本跟的是逻辑主键，而 `GetAsyncKeyState` 查询物理
 
 ## 与其他机制的关系
 
-- 高度自适应在紧凑模式下不参与窗口尺寸。`handle_resize` 看到 `compact` 为真就直接返回，避免把程序调整当成用户拖动。
-- 停靠时 `persist_geometry_now` 直接返回，不会把 48px 的边缘球或半屏外的位置写进设置。
+- 高度自适应在紧凑模式下不参与窗口尺寸；宽度由 `MiniBar` 测量后通过 `set_window_width` 调整。`handle_resize` 看到 `compact` 为真就直接返回，避免把程序调整当成用户拖动。
+- 停靠时 `persist_geometry_now` 直接返回，不会把 48px 的边缘球或半屏外的位置写进设置。紧凑但未停靠时仍保存位置，但不写 `win_w`，避免缩窄后的宽度成为下次启动的面板宽度。
 - 单实例再次启动时只显示主窗口，不改变紧凑状态。
 
 ## 修改时注意
 
 - 改尺寸常量要同时检查 `src-tauri/src/dock.rs`、`src/components/EdgeBall.module.css`、`src/App.module.css` 和窗口最小尺寸，几处的数值目前是人工一致。
+- 改宽度自适应要同时检查 `MiniBar.tsx` 的 `WINDOW_CHROME`、`App.module.css` 的内边距和边框、`COMPACT_MIN_WIDTH`，以及 `set_window_width` 和 `set_window_compact` 的钳制区间。
 - 改停靠判定先补 `dock.rs` 的纯几何测试，再动 `lib.rs` 的窗口编排。
 - 不要用窗口实时位置判断拉出。系统在松开时的瞬移会让判定跳变。
 - 不要在停靠状态下持久化几何。`is_docked` 的提前返回就是为此存在。

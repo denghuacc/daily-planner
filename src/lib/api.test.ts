@@ -132,6 +132,12 @@ describe("windowApi", () => {
     });
 
     respondWith(undefined);
+    await windowApi.setWidth(214);
+    expect(invokeMock).toHaveBeenLastCalledWith("set_window_width", {
+      width: 214,
+    });
+
+    respondWith(undefined);
     await windowApi.setCompact(true);
     expect(invokeMock).toHaveBeenLastCalledWith("set_window_compact", {
       compact: true,

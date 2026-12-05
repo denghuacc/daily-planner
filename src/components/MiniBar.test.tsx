@@ -1,12 +1,15 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tasksApi } from "../lib/api";
+import { tasksApi, windowApi } from "../lib/api";
 import shared from "../styles/shared.module.css";
 import type { Task } from "../types";
 import { MiniBar } from "./MiniBar";
 import styles from "./MiniBar.module.css";
 
-const api = { list: vi.spyOn(tasksApi, "list") };
+const api = {
+  list: vi.spyOn(tasksApi, "list"),
+  setWidth: vi.spyOn(windowApi, "setWidth"),
+};
 const todayKey = "2026-12-04";
 const now = new Date(2026, 11, 4, 10, 0);
 
@@ -38,33 +41,50 @@ async function flush() {
   await act(async () => {});
 }
 
+/** Text queries scoped to the visible bar: the hidden measuring rows repeat
+ * the same task text. */
+function visibleBar() {
+  const bar = document.querySelector<HTMLElement>(
+    `.${styles.miniBar}:not(.${styles.measureBar})`,
+  );
+  if (!bar) {
+    throw new Error("visible mini bar not rendered");
+  }
+  return within(bar);
+}
+
+let rectSpy: { mockRestore: () => void } | undefined;
+
 beforeEach(() => {
   vi.useFakeTimers();
   api.list.mockReset().mockResolvedValue([]);
+  api.setWidth.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  rectSpy?.mockRestore();
+  rectSpy = undefined;
 });
 
 describe("MiniBar", () => {
   it("shows a loading message before any task arrives", () => {
     api.list.mockReturnValue(new Promise<Task[]>(() => {}));
     renderMiniBar();
-    expect(screen.getByText("载入中…")).not.toBeNull();
+    expect(visibleBar().getByText("载入中…")).not.toBeNull();
   });
 
   it("shows load errors", async () => {
     api.list.mockRejectedValue(new Error("任务加载失败"));
     renderMiniBar();
     await flush();
-    expect(screen.getByText("任务加载失败")).not.toBeNull();
+    expect(visibleBar().getByText("任务加载失败")).not.toBeNull();
   });
 
   it("shows an empty day with a drag handle", async () => {
     renderMiniBar();
     await flush();
-    expect(screen.getByText("今天没有任务")).not.toBeNull();
+    expect(visibleBar().getByText("今天没有任务")).not.toBeNull();
     expect(
       screen.getByTitle("拖动窗口").getAttribute("data-tauri-drag-region"),
     ).toBe("deep");
@@ -75,8 +95,8 @@ describe("MiniBar", () => {
     const { container } = renderMiniBar();
     await flush();
 
-    expect(screen.getByText("写周报")).not.toBeNull();
-    expect(screen.getByText("13:00")).not.toBeNull();
+    expect(visibleBar().getByText("写周报")).not.toBeNull();
+    expect(visibleBar().getByText("13:00")).not.toBeNull();
     expect(container.querySelector(`.${styles.miniCount}`)).toBeNull();
     expect(
       container.querySelector(`.${styles.miniTask}`)?.className,
@@ -134,14 +154,14 @@ describe("MiniBar", () => {
     renderMiniBar();
     await flush();
 
-    expect(screen.getByText("任务一")).not.toBeNull();
+    expect(visibleBar().getByText("任务一")).not.toBeNull();
     act(() => vi.advanceTimersByTime(4000));
-    expect(screen.getByText("任务二")).not.toBeNull();
+    expect(visibleBar().getByText("任务二")).not.toBeNull();
     expect(screen.getByText("2/3")).not.toBeNull();
     act(() => vi.advanceTimersByTime(4000));
-    expect(screen.getByText("任务三")).not.toBeNull();
+    expect(visibleBar().getByText("任务三")).not.toBeNull();
     act(() => vi.advanceTimersByTime(4000));
-    expect(screen.getByText("任务一")).not.toBeNull();
+    expect(visibleBar().getByText("任务一")).not.toBeNull();
     expect(screen.getByText("1/3")).not.toBeNull();
   });
 
@@ -156,11 +176,11 @@ describe("MiniBar", () => {
 
     fireEvent.mouseEnter(stage);
     act(() => vi.advanceTimersByTime(4000));
-    expect(screen.getByText("任务一")).not.toBeNull();
+    expect(visibleBar().getByText("任务一")).not.toBeNull();
 
     fireEvent.mouseLeave(stage);
     act(() => vi.advanceTimersByTime(4000));
-    expect(screen.getByText("任务二")).not.toBeNull();
+    expect(visibleBar().getByText("任务二")).not.toBeNull();
   });
 
   it("keeps the index safe when the task list shrinks", async () => {
@@ -180,14 +200,14 @@ describe("MiniBar", () => {
     await flush();
 
     act(() => vi.advanceTimersByTime(8000));
-    expect(screen.getByText("任务三")).not.toBeNull();
+    expect(visibleBar().getByText("任务三")).not.toBeNull();
 
     rerender(
       <MiniBar todayKey="2026-12-05" now={now} onExpand={onExpand} />,
     );
     await flush();
-    expect(screen.getByText("新的一天")).not.toBeNull();
-    expect(screen.queryByText("任务三")).toBeNull();
+    expect(visibleBar().getByText("新的一天")).not.toBeNull();
+    expect(visibleBar().queryByText("任务三")).toBeNull();
   });
 
   it("expands when the stage is clicked", async () => {
@@ -197,5 +217,51 @@ describe("MiniBar", () => {
 
     fireEvent.click(screen.getByLabelText("展开面板"));
     expect(onExpand).toHaveBeenCalledTimes(1);
+  });
+
+  it("fits the window to the widest task", async () => {
+    api.list.mockResolvedValue([
+      makeTask({ id: 1, title: "短" }),
+      makeTask({ id: 2, title: "更长的任务" }),
+    ]);
+    // Approximate text width; the mirror rows differ by title length.
+    rectSpy = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: Element) {
+        return { width: (this.textContent?.length ?? 0) * 10 } as DOMRect;
+      });
+
+    renderMiniBar();
+    await flush();
+
+    // "13:00" + "更长的任务" + "2/2" = 13 characters, plus the 14px chrome.
+    expect(api.setWidth).toHaveBeenCalledWith(13 * 10 + 14);
+  });
+
+  it("keeps the fitted width while the ticker rotates", async () => {
+    api.list.mockResolvedValue([
+      makeTask({ id: 1, title: "任务一" }),
+      makeTask({ id: 2, title: "任务二" }),
+    ]);
+    rectSpy = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 200 } as DOMRect);
+
+    renderMiniBar();
+    await flush();
+    expect(api.setWidth).toHaveBeenCalledTimes(1);
+
+    act(() => vi.advanceTimersByTime(4000));
+    expect(api.setWidth).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the task list before fitting the window", () => {
+    api.list.mockReturnValue(new Promise<Task[]>(() => {}));
+    rectSpy = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 200 } as DOMRect);
+
+    renderMiniBar();
+    expect(api.setWidth).not.toHaveBeenCalled();
   });
 });

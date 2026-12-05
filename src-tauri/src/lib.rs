@@ -45,6 +45,7 @@ pub fn run() {
             commands::set_auto_height,
             commands::set_autostart,
             commands::set_window_height,
+            commands::set_window_width,
             commands::set_window_compact,
             commands::get_window_state,
             commands::begin_ball_pull,
@@ -65,6 +66,8 @@ pub fn run() {
                 geometry_save_scheduled: AtomicBool::new(false),
                 compact: AtomicBool::new(false),
                 restore_height: Mutex::new(None),
+                restore_width: Mutex::new(None),
+                expected_move: Mutex::new(None),
                 dock: Mutex::new(None),
                 dock_armed: AtomicBool::new(false),
                 undock_pending: AtomicBool::new(false),
@@ -265,11 +268,11 @@ fn handle_resize(app: &AppHandle, window: &Window) {
     schedule_geometry_save(app);
 }
 
-fn physical(logical: f64, scale: f64) -> i32 {
+pub(crate) fn physical(logical: f64, scale: f64) -> i32 {
     (logical * scale).round() as i32
 }
 
-fn monitor_rect(monitor: &tauri::Monitor) -> PixelRect {
+pub(crate) fn monitor_rect(monitor: &tauri::Monitor) -> PixelRect {
     let origin = monitor.position();
     let size = monitor.size();
     PixelRect::new(origin.x, origin.y, size.width as i32, size.height as i32)
@@ -369,6 +372,11 @@ fn handle_moved(app: &AppHandle, window: &Window) {
     let (Ok(position), Ok(size)) = (window.outer_position(), window.outer_size()) else {
         return;
     };
+    // The width fit repositions the bar around its near screen edge. That
+    // programmatic move is not a drag toward an edge, so it must not dock.
+    if state.take_expected_move(position.x, position.y) {
+        return;
+    }
     let scale = window.scale_factor().unwrap_or(1.0);
     let bar = window_rect(position, size);
     let ball = physical(dock::BALL_WINDOW, scale);
@@ -697,7 +705,7 @@ fn place_bar(app: &AppHandle, window: &WebviewWindow, bar: DockedBar, x: i32, y:
     let _ = window.set_size(LogicalSize::new(bar.bar_width, bar.bar_height));
     let _ = window.set_position(PhysicalPosition::new(x, y));
     let _ = window.set_min_size(Some(LogicalSize::new(
-        dock::MIN_WIDTH,
+        dock::COMPACT_MIN_WIDTH,
         dock::COMPACT_HEIGHT,
     )));
     let _ = app.emit("compact-undocked", ());
@@ -740,7 +748,11 @@ pub(crate) fn persist_geometry_now(app: &AppHandle) {
     if let Ok(conn) = state.conn.lock() {
         let _ = db::set_setting(&conn, "win_x", &position.x.to_string());
         let _ = db::set_setting(&conn, "win_y", &position.y.to_string());
-        let _ = db::set_setting(&conn, "win_w", &format!("{width:.1}"));
+        // The compact bar fits its task text; that width must not become the
+        // full panel's width on the next launch.
+        if !compact {
+            let _ = db::set_setting(&conn, "win_w", &format!("{width:.1}"));
+        }
         if !auto_height && !compact {
             let _ = db::set_setting(&conn, "win_h", &format!("{height:.1}"));
         }
