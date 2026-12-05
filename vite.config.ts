@@ -18,7 +18,7 @@ export default defineConfig({
     target: "es2022",
   },
   test: {
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
     coverage: {

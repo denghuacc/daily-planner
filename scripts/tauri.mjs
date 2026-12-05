@@ -6,14 +6,33 @@ import { cargoMissingMessage, ensureCargoOnPath } from "./cargo-path.mjs";
 // PATH even when the terminal predates the Rust installation.
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-if (!ensureCargoOnPath()) {
+// Subcommands that invoke cargo. Everything else (--version, info, icon,
+// help) must keep working on machines without Rust.
+const cargoCommands = new Set([
+  "dev",
+  "build",
+  "bundle",
+  "run",
+  "test",
+  "android",
+  "ios",
+]);
+
+const cargoFound = ensureCargoOnPath();
+if (cargoCommands.has(process.argv[2]) && !cargoFound) {
   console.error(cargoMissingMessage);
   process.exit(1);
 }
 
 const result = spawnSync(
   process.execPath,
-  ["x", "tauri", ...process.argv.slice(2)],
+  [
+    "x",
+    "--package",
+    "@tauri-apps/cli",
+    "tauri",
+    ...process.argv.slice(2),
+  ],
   {
     cwd: root,
     stdio: "inherit",

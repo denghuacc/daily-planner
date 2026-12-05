@@ -3,32 +3,51 @@ import { join } from "node:path";
 
 // Tauri shells out to `cargo`. A terminal opened before Rust was installed
 // still has the old PATH, so any script that starts Tauri must add rustup's
-// default bin directory first.
-const pathKey =
-  Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+// cargo directory first.
 const separator = process.platform === "win32" ? ";" : ":";
 const cargoName = process.platform === "win32" ? "cargo.exe" : "cargo";
 
+function pathKeyFor(env) {
+  return Object.keys(env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+}
+
 /**
- * Adds `~/.cargo/bin` to this process's PATH when cargo is not already there.
- * Returns false when rustup's bin directory cannot be found either.
+ * Rustup's bin directories, most explicit first. CARGO_HOME wins when it is
+ * set; otherwise rustup installs into the user profile.
  */
-export function ensureCargoOnPath() {
-  const entries = (process.env[pathKey] ?? "").split(separator).filter(Boolean);
+function cargoBinDirs(env) {
+  const dirs = [];
+  const cargoHome = env.CARGO_HOME?.trim();
+  if (cargoHome) {
+    dirs.push(join(cargoHome, "bin"));
+  }
+  const home = env.USERPROFILE?.trim() || env.HOME?.trim();
+  if (home) {
+    dirs.push(join(home, ".cargo", "bin"));
+  }
+  return dirs;
+}
+
+/**
+ * Adds a rustup bin directory to `env.PATH` when cargo is not already there.
+ * Returns false when no candidate directory contains cargo. Mutates `env` so
+ * callers can pass `process.env` or an isolated object in tests.
+ */
+export function ensureCargoOnPath(env = process.env) {
+  const pathKey = pathKeyFor(env);
+  const entries = (env[pathKey] ?? "").split(separator).filter(Boolean);
   if (entries.some((entry) => existsSync(join(entry, cargoName)))) {
     return true;
   }
 
-  const cargoBin = join(
-    process.env.USERPROFILE ?? process.env.HOME ?? "",
-    ".cargo",
-    "bin",
+  const cargoBin = cargoBinDirs(env).find((dir) =>
+    existsSync(join(dir, cargoName)),
   );
-  if (!existsSync(join(cargoBin, cargoName))) {
+  if (!cargoBin) {
     return false;
   }
 
-  process.env[pathKey] = [cargoBin, ...entries].join(separator);
+  env[pathKey] = [cargoBin, ...entries].join(separator);
   return true;
 }
 

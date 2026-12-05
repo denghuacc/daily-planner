@@ -29,7 +29,15 @@ if (existsSync(buildScript)) {
 
 const result = spawnSync(
   process.execPath,
-  ["x", "tauri", "build", "--bundles", "nsis"],
+  [
+    "x",
+    "--package",
+    "@tauri-apps/cli",
+    "tauri",
+    "build",
+    "--bundles",
+    "nsis",
+  ],
   {
     cwd: root,
     stdio: "inherit",
