@@ -1,0 +1,113 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A newer push to main supersedes an older build. Tag builds are never canceled.
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: "${{ !startsWith(github.ref, 'refs/tags/') }}"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history lets the release job find the previous tag.
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.x
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run check
+
+      # A tag that disagrees with the bundled version would publish an installer
+      # with the wrong file name, so fail before building.
+      - name: Verify tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          package_version=$(node -p "require('./package.json').version")
+          tauri_version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -n 1)
+          if [ "$GITHUB_REF_NAME" != "v$package_version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $package_version"
+            exit 1
+          fi
+          if [ "$tauri_version" != "$package_version" ] || [ "$cargo_version" != "$package_version" ]; then
+            echo "Versions disagree: package.json=$package_version tauri.conf.json=$tauri_version Cargo.toml=$cargo_version"
+            exit 1
+          fi
+
+      - name: Build the NSIS installer
+        run: bun run package:win
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-planner-windows-x64
+          path: dist/*-setup.exe
+          if-no-files-found: error
+
+      - name: Generate release notes
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          bun scripts/release-notes.mjs \
+            --tag "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --output release-notes.md
+
+      - name: Publish the tagged release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          installer=$(ls dist/*-setup.exe | head -n 1)
+          title="daily-planner $GITHUB_REF_NAME"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # A re-run after a partial failure updates the existing release
+            # instead of failing on the duplicate tag.
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file release-notes.md --latest
+            gh release upload "$GITHUB_REF_NAME" "$installer" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$installer" \
+              --title "$title" \
+              --notes-file release-notes.md \
+              --verify-tag \
+              --latest
+          fi
+
+      # Every push to main refreshes a rolling pre-release, so there is always a
+      # downloadable build without cutting a version tag.
+      - name: Update the rolling latest pre-release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          installer=$(ls dist/*-setup.exe | head -n 1)
+          cp "$installer" dist/daily-planner-latest-x64-setup.exe
+          notes=$(printf 'main 分支最新构建，每次推送到 main 自动更新。\n\n- 提交：`%s`\n- 构建时间：%s' "${GITHUB_SHA:0:7}" "$(date -u '+%Y-%m-%d %H:%M UTC')")
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest --title "最新构建（main）" --notes "$notes" --prerelease
+          else
+            gh release create latest --title "最新构建（main）" --notes "$notes" --prerelease --target "$GITHUB_SHA"
+          fi
+          gh release upload latest dist/daily-planner-latest-x64-setup.exe --clobber

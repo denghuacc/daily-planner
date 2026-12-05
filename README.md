@@ -114,6 +114,26 @@ cd src-tauri && cargo test
 
 图标源文件为 `src-tauri/icons/app-icon.svg`；修改后执行 `bun x tauri icon src-tauri/icons/app-icon.svg` 重新生成各尺寸图标。
 
+## 发布与自动构建
+
+GitHub Actions 会在 Windows runner 上安装依赖、跑检查并构建 NSIS 安装包（`.github/workflows/release.yml`）：
+
+- **推送到 `main`**：自动构建，并更新预发布 `latest`。固定下载地址为
+  `https://github.com/denghuacc/daily-planner/releases/download/latest/daily-planner-latest-x64-setup.exe`；
+  同一次构建也会作为 `daily-planner-windows-x64` artifact 上传到对应的 Actions 运行记录。
+- **推送 `v*` 标签**：构建并发布正式 Release，安装包保留带版本的文件名。更新日志按 Conventional Commits 自动分组为
+  新功能 / 修复 / 性能 / 改进 / 回退，破坏性变更单独置顶，并附上从上个标签以来的完整变更链接。
+
+发版步骤：
+
+1. 同时修改 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 的版本号。
+2. 提交版本号变更。
+3. 打标签并推送：`git tag v0.1.3 && git push origin v0.1.3`。
+
+标签与版本号不一致时，工作流会在构建前失败。也可以在 Actions 页面手动运行 “Build and release”。
+
+安装包未做代码签名，Windows SmartScreen 首次运行可能提示“未知发布者”，选择“仍要运行”即可。
+
 ## 数据与迁移
 
 - 数据库：`%APPDATA%\com.dailyplanner.desktop\daily-planner.db`（Tauri `app_data_dir`）。
