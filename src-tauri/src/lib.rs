@@ -414,7 +414,15 @@ fn handle_moved(app: &AppHandle, window: &Window) {
         return;
     };
     let monitor = monitor_rect(&monitor);
-    if let Some(edge) = dock::edge_for_bar(monitor, bar, physical(dock::DOCK_MARGIN, scale)) {
+    // Pass every monitor so the seam between two displays is not treated as
+    // a screen edge. If enumeration fails, fall back to the current monitor
+    // alone, which keeps the previous single-monitor behaviour.
+    let monitors = app
+        .available_monitors()
+        .map(|list| list.iter().map(monitor_rect).collect::<Vec<_>>())
+        .unwrap_or_else(|_| vec![monitor]);
+    if let Some(edge) = dock::dock_edge(&monitors, monitor, bar, physical(dock::DOCK_MARGIN, scale))
+    {
         dock_window(app, edge);
     }
 }

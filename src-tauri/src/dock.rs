@@ -106,6 +106,57 @@ pub fn edge_for_bar(monitor: PixelRect, window: PixelRect, margin: i32) -> Optio
     }
 }
 
+/// Which sides of a monitor are the outer boundary of the desktop. A side
+/// that another monitor continues past is a seam between displays, not a
+/// screen edge: docking there would trap the compact bar on one monitor and
+/// stop the user from dragging it onto the neighbouring screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DockEdges {
+    pub left: bool,
+    pub right: bool,
+}
+
+impl DockEdges {
+    fn allows(self, edge: DockEdge) -> bool {
+        match edge {
+            DockEdge::Left => self.left,
+            DockEdge::Right => self.right,
+        }
+    }
+}
+
+/// Mark the sides of `monitor` that can host the edge ball for a window in
+/// `band`'s vertical range. A side is dockable only when no other monitor lies
+/// beyond it within that band, so a drag can always continue across a seam.
+pub fn dockable_edges(monitors: &[PixelRect], monitor: PixelRect, band: PixelRect) -> DockEdges {
+    let overlaps = |other: PixelRect| other.top() < band.bottom() && other.bottom() > band.top();
+    let has_left_neighbour = monitors
+        .iter()
+        .any(|other| overlaps(*other) && other.right() <= monitor.left());
+    let has_right_neighbour = monitors
+        .iter()
+        .any(|other| overlaps(*other) && other.left() >= monitor.right());
+    DockEdges {
+        left: !has_left_neighbour,
+        right: !has_right_neighbour,
+    }
+}
+
+/// The edge the bar should dock to, ignoring seams between monitors. Kept
+/// separate from `edge_for_bar` so the bare edge detection stays a pure
+/// single-monitor calculation.
+pub fn dock_edge(
+    monitors: &[PixelRect],
+    monitor: PixelRect,
+    window: PixelRect,
+    margin: i32,
+) -> Option<DockEdge> {
+    let edge = edge_for_bar(monitor, window, margin)?;
+    dockable_edges(monitors, monitor, window)
+        .allows(edge)
+        .then_some(edge)
+}
+
 /// X of a docked ball window. The ball is centered in the window, so this
 /// puts the circle's center exactly on the screen edge: its diameter lies on
 /// the edge and half the ball stays offscreen.
@@ -255,6 +306,102 @@ mod tests {
         );
         assert_eq!(
             edge_for_bar(narrow, PixelRect::new(15, 200, 280, 46), 16),
+            Some(DockEdge::Right)
+        );
+    }
+
+    fn two_adjacent_monitors() -> [PixelRect; 2] {
+        [
+            PixelRect::new(0, 0, 1920, 1080),
+            PixelRect::new(1920, 0, 1920, 1080),
+        ]
+    }
+
+    #[test]
+    fn dockable_edges_skips_the_seam_between_adjacent_monitors() {
+        let monitors = two_adjacent_monitors();
+        assert_eq!(
+            dockable_edges(&monitors, monitors[0], PixelRect::new(1600, 400, 320, 46)),
+            DockEdges {
+                left: true,
+                right: false
+            }
+        );
+        assert_eq!(
+            dockable_edges(&monitors, monitors[1], PixelRect::new(2000, 400, 320, 46)),
+            DockEdges {
+                left: false,
+                right: true
+            }
+        );
+    }
+
+    #[test]
+    fn dockable_edges_keeps_both_sides_of_a_single_monitor() {
+        assert_eq!(
+            dockable_edges(&[monitor()], monitor(), PixelRect::new(800, 400, 320, 46)),
+            DockEdges {
+                left: true,
+                right: true
+            }
+        );
+    }
+
+    #[test]
+    fn dockable_edges_ignores_a_monitor_outside_the_bar_band() {
+        // The second monitor sits below the bar, so the bar cannot cross at
+        // this height and the right side stays a dockable edge.
+        let monitors = [
+            PixelRect::new(0, 0, 1920, 1080),
+            PixelRect::new(1920, 1080, 1920, 1080),
+        ];
+        assert_eq!(
+            dockable_edges(&monitors, monitors[0], PixelRect::new(1600, 400, 320, 46)),
+            DockEdges {
+                left: true,
+                right: true
+            }
+        );
+    }
+
+    #[test]
+    fn dock_edge_does_not_dock_on_a_seam_between_monitors() {
+        let monitors = two_adjacent_monitors();
+        // Bar reaching the shared edge from either side.
+        assert_eq!(
+            dock_edge(
+                &monitors,
+                monitors[0],
+                PixelRect::new(1608, 400, 320, 46),
+                8
+            ),
+            None
+        );
+        assert_eq!(
+            dock_edge(
+                &monitors,
+                monitors[1],
+                PixelRect::new(1904, 400, 320, 46),
+                8
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn dock_edge_still_docks_on_the_outer_edges() {
+        let monitors = two_adjacent_monitors();
+        assert_eq!(
+            dock_edge(&monitors, monitors[0], PixelRect::new(0, 400, 320, 46), 8),
+            Some(DockEdge::Left)
+        );
+        assert_eq!(
+            dock_edge(
+                &monitors,
+                monitors[1],
+                PixelRect::new(3520, 400, 320, 46),
+                8
+            ),
             Some(DockEdge::Right)
         );
     }
