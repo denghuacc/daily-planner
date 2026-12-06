@@ -122,12 +122,13 @@ GitHub Actions 会在 Windows runner 上安装依赖、跑检查并构建 NSIS �
   `https://github.com/denghuacc/daily-planner/releases/download/latest/daily-planner-latest-x64-setup.exe`；
   同一次构建也会作为 `daily-planner-windows-x64` artifact 上传到对应的 Actions 运行记录。
 - **推送 `v*` 标签**：构建并发布正式 Release，安装包保留带版本的文件名。更新日志按 Conventional Commits 自动分组为
-  新功能 / 修复 / 性能 / 改进 / 回退，破坏性变更单独置顶，并附上从上个标签以来的完整变更链接。
+  新功能 / 修复 / 性能 / 改进 / 回退，破坏性变更单独置顶，并附上从上个标签以来的完整变更链接。发布说明同时输出英文和中文两版；
+  中文取提交正文中的 `中文：…` 行，历史提交由 `scripts/release-notes.mjs` 内的对照表补齐。
 
 发版步骤：
 
 1. 同时修改 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 的版本号。
-2. 提交版本号变更。
+2. 提交版本号变更，并在正文附一行 `中文：…`。
 3. 打标签并推送：`git tag v0.1.3 && git push origin v0.1.3`。
 
 标签与版本号不一致时，工作流会在构建前失败。也可以在 Actions 页面手动运行 “Build and release”。

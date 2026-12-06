@@ -55,5 +55,8 @@ Rust checks live in `src-tauri` and run separately:
 - Use Bun for scripts and package management.
 - Commit messages follow Conventional Commits (`type: subject`). Husky runs
   ESLint on staged TypeScript and commitlint on the message.
+- Commit bodies include one `中文：<one-sentence Chinese summary>` line.
+  Release notes are generated in both English and Chinese, and the Chinese
+  section takes this line; commitlint enforces it.
 - Verify behavior in the real desktop window, not only in a browser. Layout,
   window geometry, and Tauri command changes need a run in the desktop app.
