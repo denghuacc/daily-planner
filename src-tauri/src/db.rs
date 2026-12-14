@@ -82,10 +82,28 @@ pub fn list_tasks(conn: &Connection, date: &str) -> Result<Vec<Task>, rusqlite::
     let mut stmt = conn.prepare(&format!(
         "SELECT {TASK_COLUMNS} FROM tasks
          WHERE task_date = ?1
-         ORDER BY scheduled_time IS NULL, scheduled_time, sort_order, id"
+         ORDER BY scheduled_time IS NOT NULL, scheduled_time, sort_order, id"
     ))?;
     let rows = stmt.query_map(params![date], row_to_task)?;
     rows.collect()
+}
+
+/// Moves open tasks without a plan time onto `today`. An untimed task can never
+/// remind the user that it still exists, so it stays on the current day until
+/// it is completed. Completed tasks keep their date and drop out of view on the
+/// next day.
+pub fn carry_over_untimed_tasks(
+    conn: &Connection,
+    today: &str,
+    now: i64,
+) -> Result<usize, rusqlite::Error> {
+    conn.execute(
+        "UPDATE tasks SET task_date = ?1, updated_at = ?2
+         WHERE task_date < ?1
+           AND scheduled_time IS NULL
+           AND completed = 0",
+        params![today, now],
+    )
 }
 
 pub fn insert_task(
@@ -317,7 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn list_orders_timed_tasks_then_untimed() {
+    fn list_orders_untimed_tasks_first() {
         let conn = test_conn();
         insert_task(&conn, "2026-12-04", "无时间", &None, false, 1).unwrap();
         insert_task(&conn, "2026-12-04", "下午", &Some("14:00".into()), false, 2).unwrap();
@@ -325,7 +343,42 @@ mod tests {
 
         let tasks = list_tasks(&conn, "2026-12-04").unwrap();
         let titles: Vec<&str> = tasks.iter().map(|task| task.title.as_str()).collect();
-        assert_eq!(titles, vec!["上午", "下午", "无时间"]);
+        assert_eq!(titles, vec!["无时间", "上午", "下午"]);
+    }
+
+    #[test]
+    fn untimed_tasks_carry_into_the_next_day_until_completed() {
+        let conn = test_conn();
+        let open = insert_task(&conn, "2026-12-03", "一直挂着", &None, false, 1).unwrap();
+        let nine_am = Some("09:00".to_string());
+        let timed = insert_task(&conn, "2026-12-03", "昨天的会", &nine_am, false, 1).unwrap();
+        let done = insert_task(&conn, "2026-12-03", "已完成", &None, false, 1).unwrap();
+        set_completed(&conn, done.id, true, 2).unwrap();
+
+        assert_eq!(carry_over_untimed_tasks(&conn, "2026-12-04", 3).unwrap(), 1);
+        // The next read has nothing left to move.
+        assert_eq!(carry_over_untimed_tasks(&conn, "2026-12-04", 4).unwrap(), 0);
+
+        let today = list_tasks(&conn, "2026-12-04").unwrap();
+        assert_eq!(today.len(), 1);
+        assert_eq!(today[0].id, open.id);
+
+        let yesterday = list_tasks(&conn, "2026-12-03").unwrap();
+        let remaining: Vec<i64> = yesterday.iter().map(|task| task.id).collect();
+        assert!(remaining.contains(&timed.id));
+        assert!(remaining.contains(&done.id));
+    }
+
+    #[test]
+    fn carry_leaves_completed_and_future_tasks_alone() {
+        let conn = test_conn();
+        let done = insert_task(&conn, "2026-12-03", "完成", &None, false, 1).unwrap();
+        set_completed(&conn, done.id, true, 2).unwrap();
+        let future = insert_task(&conn, "2026-12-05", "以后", &None, false, 1).unwrap();
+
+        assert_eq!(carry_over_untimed_tasks(&conn, "2026-12-04", 3).unwrap(), 0);
+        assert_eq!(list_tasks(&conn, "2026-12-03").unwrap()[0].id, done.id);
+        assert_eq!(list_tasks(&conn, "2026-12-05").unwrap()[0].id, future.id);
     }
 
     #[test]

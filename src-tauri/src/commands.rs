@@ -1,7 +1,7 @@
 use crate::db;
 use crate::dock::{COMPACT_HEIGHT, COMPACT_MIN_WIDTH, DOCK_CLEARANCE, MIN_WIDTH};
 use crate::model::{NewTask, Settings, Task};
-use crate::reminders::now_ms;
+use crate::reminders::{local_date_key, now_ms};
 use crate::state::{AppState, ExpectedHeight};
 use chrono::{NaiveDate, NaiveTime};
 use serde::Serialize;
@@ -83,7 +83,14 @@ fn read_settings(app: &AppHandle, state: &AppState) -> Result<Settings, String> 
 #[tauri::command]
 pub fn list_tasks(state: State<'_, AppState>, date: String) -> Result<Vec<Task>, String> {
     let date = validate_date(&date)?;
+    let now = now_ms();
     let conn = state.conn.lock().map_err(lock_err)?;
+    // Opening the current day first carries open untimed tasks onto it. The
+    // panel and the mini bar both read through here, so neither can show a day
+    // that lost its backlog while the app was closed.
+    if local_date_key(now).as_deref() == Some(date.as_str()) {
+        db::carry_over_untimed_tasks(&conn, &date, now).map_err(db_err)?;
+    }
     db::list_tasks(&conn, &date).map_err(db_err)
 }
 

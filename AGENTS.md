@@ -33,6 +33,10 @@ Rust checks live in `src-tauri` and run separately:
 - **Rust owns scheduling.** The reminder loop (`src-tauri/src/reminders.rs`)
   polls every 10 seconds. Do not move reminder timing to a frontend timer;
   hidden webviews get throttled.
+- **Untimed tasks carry forward.** Reading the current day first moves every
+  open task with no scheduled time onto it, so such a task stays in the day's
+  list until completed. Completed tasks keep their date and leave the view the
+  next day. Untimed tasks sort before timed ones.
 - **The frontend is a view.** All data access goes through the Tauri commands
   wrapped in `src/lib/api.ts`. Validate inputs at the command boundary in
   `src-tauri/src/commands.rs`.

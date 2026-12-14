@@ -144,6 +144,15 @@ pub fn now_ms() -> i64 {
     Local::now().timestamp_millis()
 }
 
+/// Local calendar date for a timestamp, in the same `YYYY-MM-DD` form as the
+/// frontend's date keys.
+pub fn local_date_key(now: i64) -> Option<String> {
+    Local
+        .timestamp_millis_opt(now)
+        .earliest()
+        .map(|value| value.format("%Y-%m-%d").to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

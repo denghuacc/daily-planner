@@ -54,7 +54,7 @@ docs/                     本组文档
 
 | 命令 | 前端参数 | 返回 | 行为 |
 | --- | --- | --- | --- |
-| `list_tasks` | `date` | `Task[]` | 校验 `YYYY-MM-DD`，按计划时间、`sort_order`、`id` 排序 |
+| `list_tasks` | `date` | `Task[]` | 校验 `YYYY-MM-DD`；读取“今天”时先把更早日期里未完成的无时间任务移到今天；无时间任务在前，再按计划时间、`sort_order`、`id` 排序 |
 | `create_task` | `input: NewTask` | `Task` | 校验日期、标题、时间。无时间时强制关闭提醒，追加到所属时间组末尾 |
 | `update_task` | `id`、`title`、`scheduledTime`、`reminderEnabled` | `Task` | 校验后更新。改时间或关提醒会重置 `notified` 与 `snoozed_until` |
 | `toggle_task` | `id`、`completed` | `Task` | 完成时写入 `completed_at`，把 `notified` 置 1 并清空延后 |
@@ -117,7 +117,8 @@ CREATE TABLE settings (
 - 三个布尔字段存 0 或 1。
 - `sort_order` 只在同一日期、同一计划时间内有意义。
 - `created_at`、`updated_at`、`completed_at`、`snoozed_until` 是 UTC 毫秒。
-- 列表排序为 `ORDER BY scheduled_time IS NULL, scheduled_time, sort_order, id`。有时间的任务在前，无时间的任务在后。
+- 列表排序为 `ORDER BY scheduled_time IS NOT NULL, scheduled_time, sort_order, id`。无时间任务在前，有时间的任务按计划时间升序；无时间组内按 `sort_order`、`id` 排序。
+- 读取“今天”时，`list_tasks` 先把 `task_date < 今天`、未完成、无时间的任务改到今天，所以这类任务在完成前每天都会出现。完成的任务不改日期，第二天不再进入今日列表。
 
 ### 设置键
 
